@@ -344,9 +344,9 @@ export const thematicAreas: ThematicArea[] = [
         icon: Microscope,
         image: siteImages.research,
         tone: {
-            tile: 'bg-navy-700 text-white',
-            text: 'text-navy-700',
-            border: 'border-navy-600',
+            tile: 'bg-forest-700 text-white',
+            text: 'text-forest-700',
+            border: 'border-forest-600',
         },
     },
     {

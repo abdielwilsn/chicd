@@ -11,10 +11,10 @@
   CHICD public website design tokens.
 
   The palette is built on CHICD's three official colours, each placed at the
-  shade the site uses most: green #2F772B is brand-700 (primary actions,
-  labels), orange #EE7408 is sun-400 (Donate and highlights) and blue
-  #022A5C is navy-700. Cream warms the page; navy, terracotta and olive give
-  each thematic area its own colour.
+  shade the site uses most: blue #022A5C is brand-700 (primary actions,
+  labels), orange #EE7408 is sun-400 (Donate and highlights) and green
+  #2F772B is forest-700. Cream warms the page; forest, terracotta and olive
+  give each thematic area its own colour.
 
   Type: Barlow Condensed for slogans, buttons, labels and figures; Source
   Serif 4 for headings; Source Sans 3 for reading text.
@@ -25,17 +25,17 @@
     --font-display:
         'Barlow Condensed', 'Arial Narrow', ui-sans-serif, sans-serif;
 
-    --color-brand-50: #f1faf0;
-    --color-brand-100: #e1f3df;
-    --color-brand-200: #c7e7c3;
-    --color-brand-300: #a2d49d;
-    --color-brand-400: #7abb75;
-    --color-brand-500: #58a053;
-    --color-brand-600: #40873b;
-    --color-brand-700: #2f772b;
-    --color-brand-800: #1a5617;
-    --color-brand-900: #183f16;
-    --color-brand-950: #092408;
+    --color-brand-50: #f2f7ff;
+    --color-brand-100: #e2eefe;
+    --color-brand-200: #cadefa;
+    --color-brand-300: #8fadd7;
+    --color-brand-400: #6388bc;
+    --color-brand-500: #426aa1;
+    --color-brand-600: #264d82;
+    --color-brand-700: #022a5c;
+    --color-brand-800: #001d46;
+    --color-brand-900: #001535;
+    --color-brand-950: #000c25;
 
     --color-sun-50: #fff4ef;
     --color-sun-100: #ffe8da;
@@ -49,17 +49,17 @@
     --color-sun-900: #5a2700;
     --color-sun-950: #3c1801;
 
-    --color-navy-50: #f2f7ff;
-    --color-navy-100: #e2eefe;
-    --color-navy-200: #cadefa;
-    --color-navy-300: #8fadd7;
-    --color-navy-400: #6388bc;
-    --color-navy-500: #426aa1;
-    --color-navy-600: #264d82;
-    --color-navy-700: #022a5c;
-    --color-navy-800: #001d46;
-    --color-navy-900: #001535;
-    --color-navy-950: #000c25;
+    --color-forest-50: #f1faf0;
+    --color-forest-100: #e1f3df;
+    --color-forest-200: #c7e7c3;
+    --color-forest-300: #a2d49d;
+    --color-forest-400: #7abb75;
+    --color-forest-500: #58a053;
+    --color-forest-600: #40873b;
+    --color-forest-700: #2f772b;
+    --color-forest-800: #1a5617;
+    --color-forest-900: #183f16;
+    --color-forest-950: #092408;
 
     --color-terracotta-50: #fbf1ec;
     --color-terracotta-100: #f5dccf;
@@ -163,8 +163,8 @@
 :root {
     /*
       Staff portal and auth pages use the website palette through the
-      component tokens: forest green for primary actions, cream for quiet
-      surfaces, stone for lines, and a deep-green sidebar like the site's
+      component tokens: navy blue for primary actions, cream for quiet
+      surfaces, stone for lines, and a deep-navy sidebar like the site's
       utility bar and footer.
     */
     --background: #fbf9f4;
@@ -173,70 +173,70 @@
     --card-foreground: #1c2420;
     --popover: #ffffff;
     --popover-foreground: #1c2420;
-    --primary: #2f772b;
+    --primary: #022a5c;
     --primary-foreground: #ffffff;
     --secondary: #f6f0e3;
-    --secondary-foreground: #1a5617;
+    --secondary-foreground: #001d46;
     --muted: #f3eee2;
     --muted-foreground: #57534e;
-    --accent: #f1faf0;
-    --accent-foreground: #1a5617;
+    --accent: #f2f7ff;
+    --accent-foreground: #001d46;
     --destructive: #b42318;
     --destructive-foreground: #ffffff;
     --border: #e7e5e4;
     --input: #d6d3d1;
-    --ring: #40873b;
-    --chart-1: #2f772b;
+    --ring: #264d82;
+    --chart-1: #022a5c;
     --chart-2: #ee7408;
-    --chart-3: #022a5c;
+    --chart-3: #2f772b;
     --chart-4: #b4532f;
     --chart-5: #66782b;
     --radius: 0.25rem;
-    --sidebar-background: #092408;
-    --sidebar-foreground: #e1f3df;
+    --sidebar-background: #000c25;
+    --sidebar-foreground: #e2eefe;
     --sidebar-primary: #ee7408;
-    --sidebar-primary-foreground: #092408;
-    --sidebar-accent: #1a5617;
+    --sidebar-primary-foreground: #000c25;
+    --sidebar-accent: #001d46;
     --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: #1a5617;
+    --sidebar-border: #001d46;
     --sidebar-ring: #ee7408;
-    --sidebar: #092408;
+    --sidebar: #000c25;
 }
 
 .dark {
-    --background: #0c160b;
+    --background: #0a1221;
     --foreground: #f6f0e3;
-    --card: #142113;
+    --card: #111c2f;
     --card-foreground: #f6f0e3;
-    --popover: #142113;
+    --popover: #111c2f;
     --popover-foreground: #f6f0e3;
-    --primary: #89b185;
-    --primary-foreground: #132312;
-    --secondary: #254023;
+    --primary: #8fadd7;
+    --primary-foreground: #0b1a33;
+    --secondary: #1f3352;
     --secondary-foreground: #f6f0e3;
-    --muted: #1d2f1b;
-    --muted-foreground: #b3cfb0;
-    --accent: #254023;
+    --muted: #17263d;
+    --muted-foreground: #aec0da;
+    --accent: #1f3352;
     --accent-foreground: #f6f0e3;
     --destructive: #f97066;
-    --destructive-foreground: #132312;
-    --border: #2a4228;
-    --input: #3a5837;
-    --ring: #89b185;
-    --chart-1: #89b185;
+    --destructive-foreground: #0b1a33;
+    --border: #263a57;
+    --input: #36507a;
+    --ring: #8fadd7;
+    --chart-1: #8fadd7;
     --chart-2: #ee7408;
-    --chart-3: #8fadd7;
+    --chart-3: #89b185;
     --chart-4: #e08a66;
     --chart-5: #b4c46a;
-    --sidebar-background: #071207;
-    --sidebar-foreground: #e1f3df;
+    --sidebar-background: #060d1a;
+    --sidebar-foreground: #e2eefe;
     --sidebar-primary: #ee7408;
-    --sidebar-primary-foreground: #132312;
-    --sidebar-accent: #1d341c;
+    --sidebar-primary-foreground: #0b1a33;
+    --sidebar-accent: #15243d;
     --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: #1d341c;
+    --sidebar-border: #15243d;
     --sidebar-ring: #ee7408;
-    --sidebar: #071207;
+    --sidebar: #060d1a;
 }
 
 @layer base {

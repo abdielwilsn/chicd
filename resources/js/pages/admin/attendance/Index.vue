@@ -134,7 +134,7 @@ defineProps<{
                             :class="
                                 row.mode === 'Office'
                                     ? 'text-sun-700 dark:text-sun-300'
-                                    : 'text-navy-700 dark:text-navy-100'
+                                    : 'text-forest-700 dark:text-forest-100'
                             "
                         >
                             <Building2

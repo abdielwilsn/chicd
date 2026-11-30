@@ -35,7 +35,7 @@ const categories = [
         title: 'Research & Insights',
         description:
             'Read articles, research commentary and evidence-informed perspectives on health, behaviour and community development.',
-        accent: 'border-navy-600',
+        accent: 'border-forest-600',
     },
     {
         title: 'News & Announcements',
