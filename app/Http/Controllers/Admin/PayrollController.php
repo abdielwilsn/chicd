@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Payroll\BuildPayslip;
 use App\Actions\Timesheets\BuildMonthlyTimesheet;
 use App\Actions\Timesheets\SummariseAttendance;
 use App\Concerns\ResolvesRequestedMonth;
@@ -15,10 +16,11 @@ use App\Models\OfficeAttendance;
 use App\Models\PayrollRecord;
 use App\Models\Timesheet;
 use App\Models\User;
+use App\Notifications\PayslipReady;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Number;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -45,15 +47,17 @@ class PayrollController extends Controller
         $fieldByUser = FieldActivity::query()->startedBetween($month, $nextMonth)->get()->groupBy('user_id');
         $leaveByUser = LeaveRequest::query()->approved()->overlapping($month, $month->endOfMonth())->get()->groupBy('user_id');
         $holidays = SummariseAttendance::holidaysIn($month);
+        $scheduleExceptionsByUser = SummariseAttendance::scheduleExceptionsIn($month);
         $reviews = Timesheet::query()->forMonth($month)->get()->keyBy('user_id');
         $records = PayrollRecord::query()->forMonth($month)->with(['approver:id,name', 'payer:id,name'])->get()->keyBy('user_id');
 
-        $rows = User::query()->employedDuring($month)->orderBy('name')->get()->map(function (User $user) use ($buildTimesheet, $summariseAttendance, $month, $officeByUser, $fieldByUser, $leaveByUser, $holidays, $reviews, $records): array {
+        $rows = User::query()->accessibleBy($request->user())->employedDuring($month)->orderBy('name')->get()->map(function (User $user) use ($buildTimesheet, $summariseAttendance, $month, $officeByUser, $fieldByUser, $leaveByUser, $holidays, $scheduleExceptionsByUser, $reviews, $records): array {
             $timesheet = $buildTimesheet->fromRecords($month, $officeByUser->get($user->id, collect()), $fieldByUser->get($user->id, collect()));
-            $attendance = $summariseAttendance->fromRecords($user, $month, $timesheet, $leaveByUser->get($user->id, collect()), $holidays);
+            $attendance = $summariseAttendance->fromRecords($user, $month, $timesheet, $leaveByUser->get($user->id, collect()), $holidays, $scheduleExceptionsByUser->get($user->id, collect()));
             $record = $records->get($user->id);
             $status = $record->status ?? PayrollStatus::Pending;
-            $timesheetApproved = $reviews->get($user->id)?->isApproved() ?? false;
+            $timesheetStatus = $reviews->get($user->id)->status ?? TimesheetStatus::Pending;
+            $timesheetFinalised = $timesheetStatus === TimesheetStatus::Finalised;
             $salary = $record->monthly_salary ?? $user->monthly_salary;
             $approvedPay = $record?->approvedPay($user->monthly_salary) ?? $user->monthly_salary;
             $timezone = config('chicd.timezone');
@@ -62,26 +66,26 @@ class PayrollController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'timesheetStatus' => ($timesheetApproved ? TimesheetStatus::Approved : TimesheetStatus::Pending)->value,
-                'timesheetLabel' => ($timesheetApproved ? TimesheetStatus::Approved : TimesheetStatus::Pending)->label(),
+                'timesheetStatus' => $timesheetStatus->value,
+                'timesheetLabel' => $timesheetStatus->label(),
                 'attendance' => [
                     'workingDays' => $attendance['workingDays'],
                     'lateDays' => count($attendance['lateDays']),
                     'absentDays' => count($attendance['absentDays']),
                     'leaveDays' => count($attendance['leaveDays']),
                 ],
-                'monthlySalary' => $salary === null ? null : self::naira($salary),
+                'monthlySalary' => $salary === null ? null : BuildPayslip::naira($salary),
                 'adjustment' => $record?->attendance_adjustment === null ? null : $record->attendance_adjustment / 100,
-                'adjustmentLabel' => $record?->attendance_adjustment ? self::naira($record->attendance_adjustment) : null,
+                'adjustmentLabel' => $record?->attendance_adjustment ? BuildPayslip::naira($record->attendance_adjustment) : null,
                 'adjustmentNote' => $record?->adjustment_note,
-                'approvedPay' => $approvedPay === null ? null : self::naira($approvedPay),
+                'approvedPay' => $approvedPay === null ? null : BuildPayslip::naira($approvedPay),
                 'status' => $status->value,
                 'statusLabel' => $status->label(),
                 'approvedBy' => $record?->approver?->name,
                 'approvedOn' => $record?->approved_at?->setTimezone($timezone)->format('j M Y'),
                 'paidBy' => $record?->payer?->name,
                 'paidOn' => $record?->paid_at?->setTimezone($timezone)->format('j M Y'),
-                'approvalBlockers' => $status === PayrollStatus::Pending ? $this->approvalBlockers($user, $timesheetApproved) : [],
+                'approvalBlockers' => $status === PayrollStatus::Pending ? $this->approvalBlockers($user, $timesheetFinalised) : [],
             ];
         });
 
@@ -118,7 +122,7 @@ class PayrollController extends Controller
 
     /**
      * Approve the pay, copying in the current salary. The month's timesheet
-     * must be approved and a salary set.
+     * must be finalised and a salary set.
      */
     public function approve(Request $request, User $user, string $month): RedirectResponse
     {
@@ -127,7 +131,7 @@ class PayrollController extends Controller
 
         abort_unless($record->status === PayrollStatus::Pending, 409, 'This pay has already been approved.');
 
-        $blockers = $this->approvalBlockers($user, Timesheet::query()->whereBelongsTo($user)->forMonth($month)->first()?->isApproved() ?? false);
+        $blockers = $this->approvalBlockers($user, Timesheet::query()->whereBelongsTo($user)->forMonth($month)->first()?->isFinalised() ?? false);
 
         if ($blockers !== []) {
             throw ValidationException::withMessages(['payroll' => $blockers]);
@@ -182,9 +186,21 @@ class PayrollController extends Controller
             'paid_at' => now(),
         ])->save();
 
+        $user->notify(new PayslipReady($record));
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name\'s pay is marked as paid.', ['name' => $user->name])]);
 
         return back();
+    }
+
+    /**
+     * Download the staff member's payslip for approved or paid pay.
+     */
+    public function payslip(BuildPayslip $buildPayslip, User $user, string $month): HttpResponse
+    {
+        $record = $user->payrollRecords()->onPayslip()->forMonth($this->monthFromPath($month))->firstOrFail();
+
+        return $buildPayslip->download($record->setRelation('user', $user->load('department')));
     }
 
     /**
@@ -197,22 +213,14 @@ class PayrollController extends Controller
     }
 
     /**
-     * An amount in kobo formatted in naira, such as "₦150,000.00".
-     */
-    private static function naira(int $kobo): string
-    {
-        return Number::currency($kobo / 100, in: 'NGN', locale: 'en_NG') ?: '₦'.number_format($kobo / 100, 2);
-    }
-
-    /**
      * Why the pay cannot be approved yet, if anything stops it.
      *
      * @return list<string>
      */
-    private function approvalBlockers(User $user, bool $timesheetApproved): array
+    private function approvalBlockers(User $user, bool $timesheetFinalised): array
     {
         return array_values(array_filter([
-            $timesheetApproved ? null : 'The timesheet for this month is not approved yet.',
+            $timesheetFinalised ? null : 'The timesheet for this month is not finalised yet.',
             $user->monthly_salary === null ? 'No monthly salary is set. Set it on the Staff accounts page.' : null,
         ]));
     }

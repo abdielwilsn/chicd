@@ -36,7 +36,7 @@ const outcome = computed(() => {
         case 'pending':
             return {
                 icon: Clock,
-                tone: 'border-sun-400 bg-cream',
+                tone: 'border-sun-400 bg-white',
                 iconTone: 'text-sun-700',
                 eyebrow: 'Almost there',
                 title: 'We are confirming your payment',
@@ -46,7 +46,7 @@ const outcome = computed(() => {
         default:
             return {
                 icon: CircleAlert,
-                tone: 'border-terracotta-600 bg-cream',
+                tone: 'border-terracotta-600 bg-white',
                 iconTone: 'text-terracotta-600',
                 eyebrow: 'Donation',
                 title: 'Your payment was not completed',

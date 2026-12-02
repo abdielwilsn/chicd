@@ -72,7 +72,7 @@ const categories = [
                     <li
                         v-for="category in categories"
                         :key="category.title"
-                        class="border-t-[5px] bg-cream/60 p-6"
+                        class="border-t-[5px] bg-white p-6"
                         :class="category.accent"
                     >
                         <h3 class="font-heading text-xl font-bold text-ink">
@@ -88,15 +88,15 @@ const categories = [
 
         <section
             v-if="upcomingEvents.length"
-            class="border-t border-stone-200 bg-brand-900 py-20 text-white sm:py-24"
+            class="border-t border-stone-200 bg-white py-20 text-brand-900 sm:py-24"
         >
             <div class="site-container">
-                <SectionIntro eyebrow="Upcoming" title="Events" inverted />
+                <SectionIntro eyebrow="Upcoming" title="Events" />
                 <ul class="mt-12 grid gap-6 md:grid-cols-3">
                     <li v-for="event in upcomingEvents" :key="event.id">
                         <Link
                             :href="event.url"
-                            class="group flex h-full gap-5 border-t-[5px] border-sun-400 bg-brand-950/40 p-6 hover:bg-brand-950/60"
+                            class="group flex h-full gap-5 border border-t-[5px] border-stone-200 border-t-sun-400 bg-white p-6 hover:bg-cream"
                         >
                             <span
                                 class="flex w-16 shrink-0 flex-col items-center bg-sun-400 py-2 text-brand-950"
@@ -116,14 +116,14 @@ const categories = [
                                     class="block font-heading text-lg leading-snug font-bold group-hover:underline"
                                     >{{ event.title }}</span
                                 >
-                                <span class="mt-1 block text-brand-100">{{
+                                <span class="mt-1 block text-stone-600">{{
                                     event.event_starts
                                 }}</span>
                                 <span
                                     v-if="event.event_location"
-                                    class="mt-1 flex items-center gap-1.5 text-brand-100"
+                                    class="mt-1 flex items-center gap-1.5 text-stone-600"
                                 >
-                                    <MapPin class="size-4 text-sun-300" />
+                                    <MapPin class="size-4 text-sun-600" />
                                     {{ event.event_location }}
                                 </span>
                             </span>

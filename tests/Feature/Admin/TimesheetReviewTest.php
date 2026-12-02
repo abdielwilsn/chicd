@@ -95,7 +95,7 @@ test('admins download an individual timesheet even before it is approved', funct
     $response = $this->actingAs($this->admin)->get(route('admin.timesheets.download', ['user' => $this->staff, 'month' => '2026-11', 'format' => 'csv']));
 
     $response->assertOk()->assertDownload('chicd-timesheet-ada-okon-2026-11.csv');
-    expect($response->streamedContent())->toContain('"Ada Okon",'.$this->staff->email.',"Not yet approved",2026-11-18,Field');
+    expect($response->streamedContent())->toContain('"Ada Okon",'.$this->staff->email.',"Pending review",2026-11-18,Field');
 });
 
 test('admins download a consolidated timesheet for everyone', function (string $format) {

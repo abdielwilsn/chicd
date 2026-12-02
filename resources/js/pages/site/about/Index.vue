@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import CallToAction from '@/components/site/CallToAction.vue';
 import LinkCard from '@/components/site/LinkCard.vue';
 import PageHeader from '@/components/site/PageHeader.vue';
@@ -13,7 +14,7 @@ import about from '@/routes/about';
 import getInvolved from '@/routes/get-involved';
 import work from '@/routes/work';
 
-const aboutPages = [
+const allAboutPages = [
     {
         title: 'Our Story',
         description:
@@ -36,6 +37,16 @@ const aboutPages = [
         image: siteImages.community,
     },
 ];
+
+/** The Leadership & Team page is left out while it is hidden. */
+const page = usePage();
+const aboutPages = computed(() =>
+    allAboutPages.filter(
+        (aboutPage) =>
+            page.props.site.showTeamPage ||
+            aboutPage.href !== about.leadership.url(),
+    ),
+);
 
 const approach = [
     {
@@ -188,7 +199,7 @@ const institutionsWeEngage = [
             </div>
         </section>
 
-        <section id="approach" class="scroll-mt-28 bg-cream py-20 sm:py-24">
+        <section id="approach" class="scroll-mt-28 bg-white py-20 sm:py-24">
             <div class="site-container">
                 <SectionIntro title="Our Approach">
                     <p>
@@ -287,11 +298,11 @@ const institutionsWeEngage = [
             <template #actions>
                 <SiteButton
                     :href="getInvolved.partnerships.url()"
-                    variant="light"
+                    variant="primary"
                 >
                     Partner With Us
                 </SiteButton>
-                <SiteButton :href="work.index.url()" variant="ghostLight">
+                <SiteButton :href="work.index.url()" variant="outline">
                     Explore Our Work
                 </SiteButton>
                 <!-- <SiteButton :href="donate.url()" variant="donate">

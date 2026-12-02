@@ -75,9 +75,9 @@ test('an admin corrects a field activity\'s details', function () {
         ]);
 });
 
-test('records in an approved month cannot be corrected until it is reopened', function () {
+test('records in an approved, submitted or finalised month cannot be corrected until it is reopened', function (string $state) {
     $attendance = OfficeAttendance::factory()->for($this->staff)->clockedOut()->create(['clocked_in_at' => '2026-10-14 07:00:00', 'clocked_out_at' => '2026-10-14 15:00:00']);
-    Timesheet::factory()->for($this->staff)->approved()->create(['month' => '2026-10-01']);
+    Timesheet::factory()->for($this->staff)->{$state}()->create(['month' => '2026-10-01']);
 
     $this->actingAs($this->admin)->patch(route('admin.office-attendances.update', $attendance), [
         'clocked_in_at' => '2026-10-14T07:30',
@@ -86,7 +86,7 @@ test('records in an approved month cannot be corrected until it is reopened', fu
     ])->assertSessionHasErrors('record');
 
     expect(RecordChange::count())->toBe(0);
-});
+})->with(['approved', 'submitted', 'finalised']);
 
 test('a record cannot be moved into an approved month', function () {
     $attendance = OfficeAttendance::factory()->for($this->staff)->clockedOut()->create(['clocked_in_at' => '2026-11-01 07:00:00', 'clocked_out_at' => '2026-11-01 15:00:00']);

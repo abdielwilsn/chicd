@@ -12,6 +12,7 @@
         h1 { font-size: 18px; margin: 0 0 2px; }
         h2 { font-size: 14px; margin: 0 0 2px; }
         .muted { color: #5b6b62; }
+        .logo { display: block; height: 42px; margin-bottom: 6px; }
         .organisation { font-size: 11px; font-weight: bold; color: #1d5c3f; text-transform: uppercase; letter-spacing: 1px; }
         .header { border-bottom: 3px solid #f2b31b; padding-bottom: 8px; margin-bottom: 14px; }
         table { width: 100%; border-collapse: collapse; margin-top: 8px; }
@@ -32,6 +33,7 @@
     @if ($isConsolidated)
         <div class="sheet">
             <div class="header">
+                <img class="logo" src="{{ public_path('images/logo-mark.png') }}" alt="">
                 <div class="organisation">{{ $organisation }}</div>
                 <h1>Consolidated timesheet — {{ $monthLabel }}</h1>
                 <div class="muted">Generated {{ $generatedAt }}. Office and field time are shown separately.</div>
@@ -59,7 +61,7 @@
                             <td class="number">{{ $sheet['totals']['fieldDays'] }}</td>
                             <td class="number">{{ $sheet['totals']['daysWorked'] }}</td>
                             <td class="number">{{ $sheet['totals']['flaggedClockings'] }}</td>
-                            <td><span class="status {{ $sheet['isApproved'] ? 'approved' : 'pending' }}">{{ $sheet['isApproved'] ? 'Approved' : 'Not yet approved' }}</span></td>
+                            <td><span class="status {{ $sheet['isApproved'] ? 'approved' : 'pending' }}">{{ $sheet['status'] }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -70,6 +72,7 @@
     @foreach ($sheets as $sheet)
         <div class="sheet">
             <div class="header">
+                <img class="logo" src="{{ public_path('images/logo-mark.png') }}" alt="">
                 <div class="organisation">{{ $organisation }}</div>
                 <h1>Monthly timesheet — {{ $monthLabel }}</h1>
                 <h2>{{ $sheet['name'] }} <span class="muted">· {{ $sheet['email'] }}</span></h2>

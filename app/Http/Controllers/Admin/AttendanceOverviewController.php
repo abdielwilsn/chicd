@@ -11,8 +11,10 @@ use App\Models\CorrectionRequest;
 use App\Models\FieldActivity;
 use App\Models\LeaveRequest;
 use App\Models\OfficeAttendance;
+use App\Models\SiteSetting;
 use App\Models\Timesheet;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -39,11 +41,12 @@ class AttendanceOverviewController extends Controller
             ->pluck('aggregate', 'user_id');
         $leaveByUser = LeaveRequest::query()->approved()->overlapping($month, $month->endOfMonth())->get()->groupBy('user_id');
         $holidays = SummariseAttendance::holidaysIn($month);
+        $scheduleExceptionsByUser = SummariseAttendance::scheduleExceptionsIn($month);
 
-        $staff = User::query()->employedDuring($month)->orderBy('name')->get()->map(function (User $user) use ($buildTimesheet, $summariseAttendance, $month, $officeByUser, $fieldByUser, $reviews, $pendingCorrections, $leaveByUser, $holidays): array {
+        $staff = User::query()->accessibleBy($request->user())->employedDuring($month)->orderBy('name')->get()->map(function (User $user) use ($buildTimesheet, $summariseAttendance, $month, $officeByUser, $fieldByUser, $reviews, $pendingCorrections, $leaveByUser, $holidays, $scheduleExceptionsByUser): array {
             $timesheet = $buildTimesheet->fromRecords($month, $officeByUser->get($user->id, collect()), $fieldByUser->get($user->id, collect()));
             $status = $reviews->get($user->id)->status ?? TimesheetStatus::Pending;
-            $attendance = $summariseAttendance->fromRecords($user, $month, $timesheet, $leaveByUser->get($user->id, collect()), $holidays);
+            $attendance = $summariseAttendance->fromRecords($user, $month, $timesheet, $leaveByUser->get($user->id, collect()), $holidays, $scheduleExceptionsByUser->get($user->id, collect()));
 
             return [
                 'id' => $user->id,
@@ -66,23 +69,25 @@ class AttendanceOverviewController extends Controller
         return Inertia::render('admin/attendance/Index', [
             ...$this->monthNavigation($month),
             'staff' => $staff->all(),
-            'workingNow' => $this->workingNow(),
-            'pendingCorrectionsTotal' => CorrectionRequest::query()->pending()->count(),
+            'deadline' => SiteSetting::timesheetDeadline($month)->format('j F Y'),
+            'workingNow' => $this->workingNow($request->user()),
+            'pendingCorrectionsTotal' => CorrectionRequest::query()->pending()->whereHas('user', fn (Builder $query) => $query->accessibleBy($request->user()))->count(),
         ]);
     }
 
     /**
-     * Everyone with an office session or field activity still open.
+     * Everyone within the viewer's reach with an office session or field
+     * activity still open.
      *
      * @return list<array{key: string, staffId: int, name: string, mode: string, since: string, where: string, flagged: bool}>
      */
-    private function workingNow(): array
+    private function workingNow(User $viewer): array
     {
         $timezone = config('chicd.timezone');
 
         $rows = [];
 
-        foreach (OfficeAttendance::query()->open()->with(['user', 'office'])->get() as $attendance) {
+        foreach (OfficeAttendance::query()->open()->whereHas('user', fn (Builder $query) => $query->accessibleBy($viewer))->with(['user', 'office'])->get() as $attendance) {
             $rows[] = [
                 'key' => 'office-'.$attendance->id,
                 'staffId' => $attendance->user_id,
@@ -95,7 +100,7 @@ class AttendanceOverviewController extends Controller
             ];
         }
 
-        foreach (FieldActivity::query()->open()->with('user')->get() as $activity) {
+        foreach (FieldActivity::query()->open()->whereHas('user', fn (Builder $query) => $query->accessibleBy($viewer))->with('user')->get() as $activity) {
             $rows[] = [
                 'key' => 'field-'.$activity->id,
                 'staffId' => $activity->user_id,

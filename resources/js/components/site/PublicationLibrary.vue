@@ -19,7 +19,7 @@ withDefaults(defineProps<Props>(), {
     <div class="space-y-16">
         <article
             v-if="featuredAnnualReport"
-            class="grid border-t-[6px] border-sun-400 bg-cream md:grid-cols-[minmax(0,17rem)_1fr]"
+            class="grid border-t-[6px] border-sun-400 bg-white md:grid-cols-[minmax(0,17rem)_1fr]"
         >
             <div class="flex items-center justify-center bg-brand-900 p-8">
                 <img

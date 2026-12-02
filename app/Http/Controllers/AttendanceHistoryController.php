@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Timesheets\BuildMonthlyTimesheet;
+use App\Actions\Timesheets\ReviewTimesheet;
 use App\Actions\Timesheets\SummariseAttendance;
 use App\Concerns\ResolvesRequestedMonth;
-use App\Enums\TimesheetStatus;
 use App\Http\Resources\CorrectionRequestResource;
 use App\Http\Resources\FieldActivityResource;
 use App\Http\Resources\OfficeAttendanceResource;
+use App\Http\Resources\TimesheetStatusResource;
 use App\Models\Timesheet;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,7 +31,7 @@ class AttendanceHistoryController extends Controller
         $month = $this->requestedMonth($request->string('month')->toString());
         $user = $request->user();
         $timesheet = $buildTimesheet->handle($user, $month);
-        $review = $user->timesheets()->forMonth($month)->with('approver')->first();
+        $review = $user->timesheets()->forMonth($month)->with(Timesheet::ReviewRelations)->first();
 
         return Inertia::render('attendance/Index', [
             ...$this->monthNavigation($month),
@@ -49,8 +52,11 @@ class AttendanceHistoryController extends Controller
                 'fieldDays' => $timesheet['totals']['fieldDays'],
             ],
             'attendance' => $summariseAttendance->handle($user, $month, $timesheet),
-            'lateAfter' => SummariseAttendance::lateAfterLabel(),
-            'timesheet' => $this->timesheetStatus($review),
+            'lateAfter' => SummariseAttendance::lateAfterLabel($user),
+            'timesheet' => [
+                ...TimesheetStatusResource::forMonth($review),
+                'reviewer' => $user->timesheetReviewerId() === null ? null : User::query()->whereKey($user->timesheetReviewerId())->value('name'),
+            ],
             'today' => now(config('chicd.timezone'))->toDateString(),
             'correctionRequests' => CorrectionRequestResource::collection(
                 $user->correctionRequests()->forMonth($month)->with('correctable')->latest()->latest('id')->get()
@@ -59,19 +65,15 @@ class AttendanceHistoryController extends Controller
     }
 
     /**
-     * The month's review status as shown to the staff member.
-     *
-     * @return array{status: string, label: string, approvedAt: string|null, approvedBy: string|null}
+     * Send a timesheet returned for correction back for review.
      */
-    private function timesheetStatus(?Timesheet $review): array
+    public function resubmit(Request $request, ReviewTimesheet $reviewTimesheet, string $month): RedirectResponse
     {
-        $status = $review->status ?? TimesheetStatus::Pending;
+        $month = $this->monthFromPath($month);
+        $reviewTimesheet->resubmit($request->user(), $month);
 
-        return [
-            'status' => $status->value,
-            'label' => $status->label(),
-            'approvedAt' => $review?->isApproved() ? $review->approved_at?->setTimezone(config('chicd.timezone'))->format('j F Y') : null,
-            'approvedBy' => $review?->isApproved() ? $review->approver?->name : null,
-        ];
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Your timesheet for :month was sent back for review.', ['month' => $month->format('F Y')])]);
+
+        return back();
     }
 }

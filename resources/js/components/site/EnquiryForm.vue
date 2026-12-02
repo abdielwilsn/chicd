@@ -91,7 +91,7 @@ const fieldId = (name: string): string => `${props.type}-${name}`;
 
         <div
             v-if="confidential"
-            class="flex gap-3 border-l-4 border-sun-400 bg-cream p-4 text-[0.98rem] text-stone-700"
+            class="flex gap-3 border-l-4 border-sun-400 bg-white p-4 text-[0.98rem] text-stone-700"
         >
             <Lock class="mt-0.5 size-5 shrink-0 text-brand-700" />
             <p>

@@ -102,7 +102,7 @@ const subjectOptions = [
                     </SectionIntro>
                 </div>
                 <aside
-                    class="self-start border-t-[6px] border-sun-400 bg-cream p-8 lg:col-span-5"
+                    class="self-start border-t-[6px] border-sun-400 bg-white p-8 lg:col-span-5"
                 >
                     <h3
                         class="font-display text-xl font-bold tracking-[0.06em] text-brand-800 uppercase"
@@ -114,7 +114,7 @@ const subjectOptions = [
             </div>
         </section>
 
-        <section class="bg-cream py-20 sm:py-24">
+        <section class="bg-white py-20 sm:py-24">
             <div class="site-container grid gap-6 lg:grid-cols-3">
                 <article
                     v-for="type in partnershipTypes"

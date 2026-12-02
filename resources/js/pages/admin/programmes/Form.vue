@@ -124,10 +124,15 @@ function submit(): void {
                     <AdminImageField
                         id="image"
                         v-model="form.image"
-                        label="Photograph"
+                        label="Main photograph"
                         :current-url="programme?.image.src"
                         :error="form.errors.image"
                     />
+                    <p class="-mt-3 text-[0.95rem] text-muted-foreground">
+                        Shown at the top of the programme's page and on its
+                        card. To add more photographs to the page, use the Media
+                        gallery and choose this programme under "Show under".
+                    </p>
 
                     <AdminField
                         id="image_alt"

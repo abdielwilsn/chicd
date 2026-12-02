@@ -14,7 +14,7 @@ defineProps<Props>();
 <template>
     <Link
         :href="post.url"
-        class="group flex h-full flex-col border-t-[5px] border-sun-400 bg-cream/60 transition-colors hover:bg-cream"
+        class="group flex h-full flex-col border-t-[5px] border-sun-400 bg-white transition-colors hover:bg-cream"
     >
         <div v-if="post.cover_image" class="aspect-[16/10] overflow-hidden">
             <img

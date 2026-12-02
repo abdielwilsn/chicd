@@ -25,7 +25,7 @@ defineProps<Props>();
             <SidebarMenu>
                 <SidebarMenuItem v-for="item in items" :key="item.title">
                     <SidebarMenuButton
-                        class="text-sidebar-foreground/80 hover:text-white"
+                        class="text-sidebar-foreground/80 hover:text-sidebar-accent-foreground"
                         as-child
                     >
                         <a

@@ -14,8 +14,8 @@ withDefaults(defineProps<Props>(), {
 });
 
 const tones = {
-    brand: 'bg-brand-900 text-brand-100',
-    cream: 'bg-cream text-stone-700',
+    brand: 'bg-white text-stone-700',
+    cream: 'bg-white text-stone-700',
     white: 'border border-stone-200 bg-white text-stone-700',
 } as const;
 </script>

@@ -10,7 +10,7 @@ defineProps<Props>();
 </script>
 
 <template>
-    <div class="border-t-[5px] border-sun-400 bg-cream px-6 py-10 sm:px-10">
+    <div class="border-t-[5px] border-sun-400 bg-white px-6 py-10 sm:px-10">
         <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
             <component :is="icon" class="size-8 shrink-0 text-brand-600" />
             <div>

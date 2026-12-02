@@ -45,7 +45,7 @@ test('admins see each staff member\'s salary, adjustment and approved pay with t
         ->where('staff.0.approvedPay', '₦145,000.00')
         ->where('staff.0.status', 'pending')
         ->where('staff.0.attendance.absentDays', 21)
-        ->where('staff.0.approvalBlockers', ['The timesheet for this month is not approved yet.'])
+        ->where('staff.0.approvalBlockers', ['The timesheet for this month is not finalised yet.'])
     );
 });
 
@@ -73,7 +73,7 @@ test('an adjustment needs a reason', function () {
     $this->assertDatabaseEmpty('payroll_records');
 });
 
-test('pay cannot be approved until the timesheet is approved and a salary is set', function () {
+test('pay cannot be approved until the timesheet is finalised and a salary is set', function () {
     $this->staff->monthly_salary = null;
     $this->staff->save();
 
@@ -84,7 +84,7 @@ test('pay cannot be approved until the timesheet is approved and a salary is set
 });
 
 test('approved pay keeps the salary it was approved with after a pay rise', function () {
-    Timesheet::factory()->for($this->staff)->approved()->create(['month' => '2026-11-01']);
+    Timesheet::factory()->for($this->staff)->finalised()->create(['month' => '2026-11-01']);
 
     $this->actingAs($this->admin)->post(route('admin.payroll.approve', ['user' => $this->staff, 'month' => '2026-11']))->assertSessionHasNoErrors();
     $this->actingAs($this->admin)->put(route('admin.staff.salary', $this->staff), ['monthly_salary' => '200000']);
@@ -123,7 +123,7 @@ test('a timesheet cannot be reopened once its pay is approved', function () {
         ->assertSessionHasErrors(['reason' => 'The pay for this month is already approved or paid. Move the pay back to Pending on the Payroll page first.']);
 });
 
-test('acceptance: recorded work becomes a timesheet that is corrected, approved, downloaded and paid', function () {
+test('acceptance: recorded work becomes a timesheet that is corrected, approved, submitted, finalised, downloaded and paid', function () {
     Office::factory()->create(['latitude' => 5.0377, 'longitude' => 7.9128, 'geofence_radius_metres' => 100]);
     $atOffice = ['latitude' => 5.0377, 'longitude' => 7.9128, 'accuracy' => 10];
 
@@ -170,12 +170,15 @@ test('acceptance: recorded work becomes a timesheet that is corrected, approved,
         'correction_request_id' => $correction->id,
     ])->assertSessionHasNoErrors();
 
-    // The audit trail shows the change, and the admin approves the month.
+    // The audit trail shows the change, and the admin approves, submits and finalises the month.
     $this->actingAs($this->admin)->get(route('admin.timesheets.show', ['user' => $this->staff, 'month' => '2026-11']))->assertInertia(fn (Assert $page) => $page
         ->where('history.0.action', 'Corrected')
         ->where('history.0.reason', 'Forgot to clock out; confirmed with line manager.')
     );
-    $this->actingAs($this->admin)->post(route('admin.timesheets.approve', ['user' => $this->staff, 'month' => '2026-11']))->assertSessionHasNoErrors();
+    $timesheet = ['user' => $this->staff, 'month' => '2026-11'];
+    $this->actingAs($this->admin)->post(route('admin.timesheets.approve', $timesheet))->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post(route('admin.timesheets.submit', $timesheet))->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post(route('admin.timesheets.finalise', $timesheet))->assertSessionHasNoErrors();
 
     // Ada downloads her approved timesheet.
     $this->actingAs($this->staff)->get(route('attendance.timesheet.download', ['month' => '2026-11', 'format' => 'csv']))->assertOk()->assertDownload();

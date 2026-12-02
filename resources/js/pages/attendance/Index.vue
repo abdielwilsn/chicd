@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import {
     CalendarPlus,
     CalendarX2,
     ChevronLeft,
     ChevronRight,
     MessageSquareWarning,
+    Send,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import SiteButton from '@/components/site/SiteButton.vue';
@@ -17,7 +18,7 @@ import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
 import StatusBadge from '@/components/staff/StatusBadge.vue';
 import { formatMinutes } from '@/lib/duration';
 import { index } from '@/routes/attendance';
-import { download } from '@/routes/attendance/timesheet';
+import { download, resubmit } from '@/routes/attendance/timesheet';
 import AttendanceSummaryPanel from '@/components/staff/AttendanceSummaryPanel.vue';
 import type {
     AttendanceSummary,
@@ -25,7 +26,7 @@ import type {
     CorrectionRequest,
     FieldActivity,
     OfficeAttendance,
-    TimesheetStatusValue,
+    TimesheetReviewStatus,
 } from '@/types';
 
 defineOptions({
@@ -58,11 +59,9 @@ const props = defineProps<{
     };
     attendance: AttendanceSummary;
     lateAfter: string;
-    timesheet: {
-        status: TimesheetStatusValue;
-        label: string;
-        approvedAt: string | null;
-        approvedBy: string | null;
+    timesheet: TimesheetReviewStatus & {
+        /** Who reviews the staff member's timesheets, if anyone is set. */
+        reviewer: string | null;
     };
     correctionRequests: CorrectionRequest[];
     today: string;
@@ -76,7 +75,21 @@ function requestCorrection(record: CorrectableRecord | null): void {
     correctionOpen.value = true;
 }
 
-const isApproved = computed(() => props.timesheet.status === 'approved');
+const isReturned = computed(() => props.timesheet.status === 'returned');
+
+const resubmitting = ref(false);
+
+function sendBackForReview(): void {
+    router.post(
+        resubmit.url(props.month),
+        {},
+        {
+            preserveScroll: true,
+            onStart: () => (resubmitting.value = true),
+            onFinish: () => (resubmitting.value = false),
+        },
+    );
+}
 
 const figures = computed(() => [
     {
@@ -108,7 +121,7 @@ const figures = computed(() => [
                 >
                     <SiteButton
                         :href="index.url({ query: { month: previousMonth } })"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -122,7 +135,7 @@ const figures = computed(() => [
                     <SiteButton
                         v-if="nextMonth"
                         :href="index.url({ query: { month: nextMonth } })"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -131,7 +144,7 @@ const figures = computed(() => [
                     </SiteButton>
                     <SiteButton
                         v-else
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                         disabled
@@ -190,20 +203,64 @@ const figures = computed(() => [
                         />
                     </h2>
                     <p class="mt-1 text-muted-foreground">
-                        <template v-if="isApproved">
+                        <template v-if="timesheet.status === 'finalised'">
                             Approved by
-                            {{ timesheet.approvedBy ?? 'an admin' }} on
-                            {{ timesheet.approvedAt }}.
+                            {{
+                                timesheet.approvedBy ?? 'your reviewing officer'
+                            }}
+                            and finalised on {{ timesheet.finalisedAt }}.
+                        </template>
+                        <template v-else-if="timesheet.status === 'submitted'">
+                            Approved by
+                            {{
+                                timesheet.approvedBy ?? 'your reviewing officer'
+                            }}
+                            and submitted for finalising on
+                            {{ timesheet.submittedAt }}.
+                        </template>
+                        <template v-else-if="timesheet.isLocked">
+                            Approved by
+                            {{
+                                timesheet.approvedBy ?? 'your reviewing officer'
+                            }}
+                            on {{ timesheet.approvedAt }}.
+                        </template>
+                        <template v-else-if="isReturned">
+                            {{
+                                timesheet.returnedBy ?? 'Your reviewing officer'
+                            }}
+                            returned it on {{ timesheet.returnedAt }}. Ask for
+                            the corrections you need, then send it back for
+                            review.
                         </template>
                         <template v-else>
-                            Your timesheet is built from what you record. An
-                            admin approves it after the month ends.
+                            Your timesheet is built from what you record.
+                            {{ timesheet.reviewer ?? 'Your reviewing officer' }}
+                            reviews and approves it after the month ends.
                         </template>
+                    </p>
+                    <p
+                        v-if="isReturned && timesheet.returnNote"
+                        class="mt-3 max-w-2xl border-l-4 border-destructive bg-card px-3 py-2"
+                    >
+                        <span class="font-semibold"
+                            >What needs correcting:</span
+                        >
+                        {{ timesheet.returnNote }}
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <SiteButton
+                        v-if="isReturned"
+                        size="sm"
+                        :disabled="resubmitting"
+                        @click="sendBackForReview"
+                    >
+                        <Send />
+                        Send back for review
+                    </SiteButton>
                     <DownloadLinks
-                        v-if="isApproved"
+                        v-if="timesheet.isLocked"
                         :pdf-url="download.url({ month, format: 'pdf' })"
                         :csv-url="download.url({ month, format: 'csv' })"
                     />

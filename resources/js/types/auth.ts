@@ -1,8 +1,11 @@
+/** The access levels in App\\Enums\\UserRole. */
+export type UserRoleValue = 'staff' | 'admin' | 'super_admin';
+
 export type User = {
     id: number;
     name: string;
     email: string;
-    role: 'staff' | 'admin';
+    role: UserRoleValue;
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
@@ -13,6 +16,15 @@ export type User = {
 
 export type Auth = {
     user: User;
+    /** Every permission the signed-in user has (App\\Enums\\Permission values). */
+    permissions: string[];
+    /** Requests waiting for the signed-in user's review. */
+    reviewsWithMe: number;
+    /** Whether the user reviews requests at all. */
+    isReviewer: boolean;
+    /** Whether the user is the reviewing officer for anyone's timesheets. */
+    reviewsTimesheets: boolean;
+    unreadNotifications: number;
 };
 
 export type Passkey = {

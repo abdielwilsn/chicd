@@ -10,6 +10,7 @@ use App\Http\Resources\AdminPostResource;
 use App\Models\Post;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -72,6 +73,8 @@ class PostController extends Controller
      */
     public function update(SavePostRequest $request, Post $post): RedirectResponse
     {
+        Gate::authorize('change-website-content', $post);
+
         $this->save($request, $post);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('":title" was saved.', ['title' => $post->title])]);
@@ -84,6 +87,8 @@ class PostController extends Controller
      */
     public function destroy(Post $post): RedirectResponse
     {
+        Gate::authorize('change-website-content', $post);
+
         $post->delete();
 
         if ($post->cover_image_path) {
@@ -118,7 +123,7 @@ class PostController extends Controller
                 : null,
             'event_location' => $isEvent && $request->filled('event_location') ? $request->string('event_location')->toString() : null,
         ]);
-        $post->publishWhen($request->boolean('is_published'));
+        $post->publishWhenPermitted($request->boolean('is_published'), $request->user());
 
         if ($cover = $request->file('cover_image')) {
             $replacedCover = $post->cover_image_path;

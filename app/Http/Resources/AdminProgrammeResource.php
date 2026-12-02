@@ -28,6 +28,8 @@ class AdminProgrammeResource extends JsonResource
             'image_alt' => $this->image_alt,
             'sort_order' => $this->sort_order,
             'is_published' => $this->isPublished(),
+            'photo_count' => $this->media_items_count,
+            'under' => 'programme-'.$this->id,
             'published_on' => $this->published_at?->setTimezone(config('chicd.timezone'))->format('j M Y'),
         ];
     }

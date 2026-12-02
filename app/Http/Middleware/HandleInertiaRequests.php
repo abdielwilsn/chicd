@@ -2,7 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\LeaveStatus;
+use App\Enums\Permission;
+use App\Enums\RequestCategory;
+use App\Models\LeaveRequest;
 use App\Models\Programme;
+use App\Models\RequestEvent;
+use App\Models\SiteSetting;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Middleware;
@@ -42,17 +49,48 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                'permissions' => fn (): array => $request->user()?->grantedPermissions() ?? [],
+                'reviewsWithMe' => fn (): int => $request->user()
+                    ? LeaveRequest::query()->where('status', LeaveStatus::Pending)->where('current_officer_id', $request->user()->id)->count()
+                    : 0,
+                'isReviewer' => fn (): bool => $request->user() !== null && $this->isReviewer($request->user()),
+                'reviewsTimesheets' => fn (): bool => $request->user() !== null
+                    && User::query()->timesheetsReviewedBy($request->user())->whereKeyNot($request->user()->id)->exists(),
+                'unreadNotifications' => fn (): int => $request->user()?->unreadNotifications()->count() ?? 0,
             ],
             'site' => [
                 'name' => config('chicd.name'),
                 'shortName' => config('chicd.short_name'),
                 'tagline' => config('chicd.tagline'),
-                'contact' => config('chicd.contact'),
+                'contact' => fn (): array => SiteSetting::contact(),
+                'showTeamPage' => fn (): bool => SiteSetting::showsTeamPage(),
                 'social' => array_filter(config('chicd.social')),
                 'programmes' => fn (): array => $this->programmeLinks(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /**
+     * Whether the user reviews requests: an administrator who may review,
+     * recommend or approve any kind, a line manager or supervisor, or anyone
+     * a request has been sent to.
+     */
+    protected function isReviewer(User $user): bool
+    {
+        $reviewPermissions = [Permission::ReviewRequests, ...array_merge(...array_map(
+            fn (RequestCategory $category): array => [Permission::recommendFor($category), Permission::approveFor($category)],
+            RequestCategory::cases(),
+        ))];
+
+        foreach ($reviewPermissions as $permission) {
+            if ($user->hasPermission($permission)) {
+                return true;
+            }
+        }
+
+        return User::query()->where('line_manager_id', $user->id)->orWhere('supervisor_id', $user->id)->exists()
+            || RequestEvent::query()->where('forwarded_to_id', $user->id)->orWhereHas('recipients', fn ($query) => $query->whereKey($user->id))->exists();
     }
 
     /**

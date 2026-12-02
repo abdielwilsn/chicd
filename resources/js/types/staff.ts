@@ -1,3 +1,5 @@
+import type { UserRoleValue } from './auth';
+
 /**
  * An office session as sent by OfficeAttendanceResource. Times are already
  * formatted in the organisation timezone.
@@ -41,7 +43,31 @@ export type TimesheetTotals = {
     openRecords: number;
 };
 
-export type TimesheetStatusValue = 'pending' | 'approved';
+export type TimesheetStatusValue =
+    | 'pending'
+    | 'returned'
+    | 'approved'
+    | 'submitted'
+    | 'finalised';
+
+/**
+ * Where a monthly timesheet is in review, as sent by TimesheetStatusResource.
+ */
+export type TimesheetReviewStatus = {
+    status: TimesheetStatusValue;
+    label: string;
+    /** Approved or further on, so its records cannot change. */
+    isLocked: boolean;
+    returnNote: string | null;
+    returnedBy: string | null;
+    returnedAt: string | null;
+    approvedBy: string | null;
+    approvedAt: string | null;
+    submittedBy: string | null;
+    submittedAt: string | null;
+    finalisedBy: string | null;
+    finalisedAt: string | null;
+};
 
 export type CorrectionStatusValue = 'pending' | 'resolved' | 'declined';
 
@@ -122,21 +148,82 @@ export type AdminStaffMember = {
     id: number;
     name: string;
     email: string;
-    role: 'staff' | 'admin';
+    staff_number: string | null;
+    job_title: string | null;
+    department_id: number | null;
+    department: string | null;
+    line_manager_id: number | null;
+    line_manager: string | null;
+    supervisor_id: number | null;
+    supervisor: string | null;
+    timesheet_reviewer_id: number | null;
+    employment_type: string | null;
+    employment_type_label: string | null;
+    employment_started_on: string | null;
+    role: UserRoleValue;
     role_label: string;
+    permissions: string[];
+    has_own_hours: boolean;
+    weekly_schedule: WeeklySchedule;
+    schedule_exceptions?: ScheduleException[];
     is_current_user: boolean;
     has_two_factor: boolean;
     added_on: string | null;
     is_active: boolean;
     deactivated_on: string | null;
     deactivated_by?: string | null;
-    monthly_salary: number | null;
+    /** Left out for administrators who may not see salaries. */
+    monthly_salary?: number | null;
+};
+
+/** Working hours keyed by ISO day (1 = Monday); null for a day off. */
+export type WeeklySchedule = Record<
+    number,
+    { start: string; end: string } | null
+>;
+
+/** A single day whose hours differ from the weekly hours. */
+export type ScheduleException = {
+    id: number;
+    date: string;
+    label: string;
+    /** For example "14:00–22:00"; null for a day off. */
+    hours: string | null;
+    note: string | null;
+};
+
+/** A department or unit, as listed on the Staff accounts page. */
+export type Department = {
+    id: number;
+    name: string;
+    head_id: number | null;
+    head_name: string | null;
+    members_count: number;
+    is_mine: boolean;
+};
+
+/** A colleague who can be chosen as a manager, supervisor or officer. */
+export type Colleague = {
+    id: number;
+    name: string;
+    detail: string;
+};
+
+/** The permission checkboxes, grouped (App\\Enums\\Permission::catalogue). */
+export type PermissionGroup = {
+    group: string;
+    permissions: { value: string; label: string; implies: string[] }[];
 };
 
 /** Lateness, absence and leave for a month, from SummariseAttendance. */
 export type AttendanceSummary = {
     workingDays: number;
-    lateDays: { date: string; label: string; startedAt: string }[];
+    lateDays: {
+        date: string;
+        label: string;
+        startedAt: string;
+        scheduledStart: string;
+    }[];
     absentDays: { date: string; label: string }[];
     leaveDays: { date: string; label: string; type: string }[];
     holidays: { date: string; label: string; name: string }[];
@@ -155,13 +242,21 @@ export type LeaveStatusValue =
     | 'declined'
     | 'cancelled';
 
-/** A leave request as sent by LeaveRequestResource. */
+export type RequestCategoryValue = 'leave' | 'absence' | 'permission';
+
+/** A leave, absence or permission request, as sent by LeaveRequestResource. */
 export type LeaveRequest = {
     id: number;
-    type: string;
+    reference: string;
+    category: RequestCategoryValue;
+    category_label: string;
+    type: string | null;
+    custom_type: string | null;
     type_label: string;
     starts_on: string;
     ends_on: string;
+    starts_at_time: string | null;
+    ends_at_time: string | null;
     dates: string;
     calendar_days: number;
     reason: string | null;
@@ -169,9 +264,64 @@ export type LeaveRequest = {
     status_label: string;
     decision_note: string | null;
     decided_by: string | null;
+    decided_at: string | null;
+    current_officer: string | null;
     requested_at: string | null;
     staff_name: string | null;
+    staff_number: string | null;
+    staff_job_title: string | null;
+    staff_department: string | null;
     staff_id: number;
+    /** On the staff member's own list: comments waiting for their reply. */
+    awaiting_my_response?: number;
+};
+
+/** A reply in a request's history. */
+export type TimelineReply = {
+    id: number;
+    author: string;
+    at: string;
+    body: string | null;
+};
+
+/** One entry in a request's history, as BuildRequestTimeline sends it. */
+export type TimelineEntry = {
+    id: number;
+    action: string;
+    label: string;
+    author: string;
+    at: string;
+    forwardedTo: string | null;
+    body: string | null;
+    /** A note exists but the viewer may not read it. */
+    isRestricted: boolean;
+    /** Who can see it, for officers. */
+    visibility: string | null;
+    recipients: string[];
+    allowsReplies: boolean;
+    responseRequired: boolean;
+    respondedAt: string | null;
+    awaitingMyResponse: boolean;
+    canReply: boolean;
+    replies: TimelineReply[];
+};
+
+/** A comment visibility option (App\\Enums\\CommentVisibility). */
+export type VisibilityOption = {
+    value: string;
+    label: string;
+    description: string;
+    isAddressed: boolean;
+};
+
+/** A notification in the staff portal. */
+export type PortalNotification = {
+    id: string;
+    message: string;
+    url: string | null;
+    kind: string | null;
+    at: string | null;
+    is_read: boolean;
 };
 
 export type PayrollStatusValue = 'pending' | 'approved' | 'paid';
@@ -196,4 +346,75 @@ export type PayrollRow = {
     paidBy: string | null;
     paidOn: string | null;
     approvalBlockers: string[];
+};
+
+/** An approved work location with its geofence. */
+export type WorkLocation = {
+    id: number;
+    name: string;
+    address: string | null;
+    latitude: number;
+    longitude: number;
+    geofence_radius_metres: number;
+    is_for_everyone: boolean;
+    staff: { id: number; name: string }[];
+    attendances_count: number;
+};
+
+/** A public holiday, which is not a working day for anyone. */
+export type PublicHoliday = {
+    id: number;
+    date: string;
+    label: string;
+    name: string;
+};
+
+/**
+ * One month's payslip, as sent by BuildPayslip.
+ */
+export type Payslip = {
+    month: string;
+    monthLabel: string;
+    reference: string;
+    status: 'approved' | 'paid';
+    statusLabel: string;
+    approvedOn: string | null;
+    paidOn: string | null;
+    organisation: { name: string; address: string | null };
+    employee: {
+        name: string;
+        email: string;
+        staffNumber: string | null;
+        jobTitle: string | null;
+        department: string | null;
+        employmentType: string | null;
+    };
+    salary: string;
+    adjustment: {
+        label: string;
+        amount: string;
+        isDeduction: boolean;
+        note: string | null;
+    } | null;
+    netPay: string;
+    attendance: {
+        workingDays: number;
+        daysWorked: number;
+        lateDays: number;
+        absentDays: number;
+        leaveDays: number;
+        holidays: number;
+    };
+};
+
+/**
+ * A month in the staff member's list of payslips.
+ */
+export type PayslipSummary = {
+    month: string;
+    monthLabel: string;
+    status: 'approved' | 'paid';
+    statusLabel: string;
+    netPay: string;
+    paidOn: string | null;
 };

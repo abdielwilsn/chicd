@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Staff\DeactivateStaffMember;
 use App\Actions\Staff\InviteStaffMember;
+use App\Enums\EmploymentType;
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStaffMemberRequest;
-use App\Http\Requests\Admin\UpdateStaffRoleRequest;
+use App\Http\Requests\Admin\UpdateStaffMemberRequest;
 use App\Http\Requests\Admin\UpdateStaffSalaryRequest;
 use App\Http\Resources\AdminStaffMemberResource;
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,19 +23,49 @@ use Inertia\Response;
 class StaffController extends Controller
 {
     /**
-     * Current staff, admins first, and the staff who have left, most recent
-     * first.
+     * Current staff within the administrator's reach, administrators first,
+     * the staff who have left, most recent first, and what the forms need.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $administrator = $request->user();
+        $relations = [
+            'department:id,name',
+            'lineManager:id,name',
+            'supervisor:id,name',
+            'workScheduleExceptions' => fn ($query) => $query->whereDate('date', '>=', now(config('chicd.timezone'))->subDays(31)->toDateString())->orderBy('date'),
+        ];
+
         return Inertia::render('admin/staff/Index', [
             'staff' => AdminStaffMemberResource::collection(
-                User::query()->whereNull('deactivated_at')->orderByRaw('role = ? desc', [UserRole::Admin->value])->orderBy('name')->get()
+                User::query()->accessibleBy($administrator)->whereNull('deactivated_at')->with($relations)
+                    ->orderByRaw('case role when ? then 0 when ? then 1 else 2 end', [UserRole::SuperAdmin->value, UserRole::Admin->value])
+                    ->orderBy('name')
+                    ->get()
             )->resolve(),
             'formerStaff' => AdminStaffMemberResource::collection(
-                User::query()->whereNotNull('deactivated_at')->with('deactivatedBy:id,name')->latest('deactivated_at')->get()
+                User::query()->accessibleBy($administrator)->whereNotNull('deactivated_at')->with([...$relations, 'deactivatedBy:id,name'])->latest('deactivated_at')->get()
             )->resolve(),
-            'roles' => collect(UserRole::cases())->map(fn (UserRole $role): array => ['value' => $role->value, 'label' => $role->label()]),
+            'departments' => Department::query()->with('head:id,name')->withCount(['members' => fn ($query) => $query->whereNull('deactivated_at')])->orderBy('name')->get()
+                ->map(fn (Department $department): array => [
+                    'id' => $department->id,
+                    'name' => $department->name,
+                    'head_id' => $department->head_id,
+                    'head_name' => $department->head?->name,
+                    'members_count' => $department->members_count,
+                    'is_mine' => in_array($department->id, $administrator->unitDepartmentIds(), true),
+                ]),
+            'colleagues' => User::query()->whereNull('deactivated_at')->orderBy('name')->get(['id', 'name', 'staff_number', 'job_title'])
+                ->map(fn (User $user): array => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'detail' => collect([$user->staff_number, $user->job_title])->filter()->implode(' · '),
+                ]),
+            'roles' => collect(UserRole::cases())->map(fn (UserRole $role): array => ['value' => $role->value, 'label' => $role->label(), 'description' => $role->description()]),
+            'employmentTypes' => collect(EmploymentType::cases())->map(fn (EmploymentType $type): array => ['value' => $type->value, 'label' => $type->label()]),
+            'permissionCatalogue' => Permission::catalogue(),
+            'organisationSchedule' => User::organisationSchedule(),
+            'today' => now(config('chicd.timezone'))->toDateString(),
         ]);
     }
 
@@ -41,10 +74,16 @@ class StaffController extends Controller
      */
     public function store(StoreStaffMemberRequest $request, InviteStaffMember $inviteStaffMember): RedirectResponse
     {
+        $details = $request->staffMemberAttributes();
+
         $user = $inviteStaffMember->handle(
-            $request->string('name')->trim()->toString(),
-            $request->string('email')->trim()->toString(),
+            $details['name'],
+            $details['email'],
             UserRole::from($request->string('role')->toString()),
+            [
+                ...collect($details)->except(['name', 'email'])->all(),
+                'monthly_salary' => $request->salaryInKobo(),
+            ],
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name was added and emailed a link to set their password.', ['name' => $user->name])]);
@@ -53,14 +92,13 @@ class StaffController extends Controller
     }
 
     /**
-     * Change a staff member's permissions.
+     * Change a staff member's account and employment details.
      */
-    public function update(UpdateStaffRoleRequest $request, User $user): RedirectResponse
+    public function update(UpdateStaffMemberRequest $request, User $user): RedirectResponse
     {
-        $user->role = UserRole::from($request->string('role')->toString());
-        $user->save();
+        $user->forceFill($request->staffMemberAttributes())->save();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name is now :role.', ['name' => $user->name, 'role' => $user->role->label()])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name\'s details were saved.', ['name' => $user->name])]);
 
         return back();
     }
@@ -103,6 +141,10 @@ class StaffController extends Controller
     {
         if ($user->is($request->user())) {
             throw ValidationException::withMessages(['account' => 'You cannot deactivate your own account. Ask another admin to do it.']);
+        }
+
+        if ($user->isSuperAdmin() && ! $request->user()->isSuperAdmin()) {
+            throw ValidationException::withMessages(['account' => 'Only a super administrator can deactivate a super administrator.']);
         }
 
         abort_unless($user->isActive(), 409, 'This account is already deactivated.');

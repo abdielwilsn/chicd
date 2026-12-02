@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
-import { FilePlus2, Library, Pencil, Star, Trash2 } from '@lucide/vue';
+import { Head } from '@inertiajs/vue3';
+import { FilePlus2, Library, Star } from '@lucide/vue';
+import AdminRowActions from '@/components/admin/AdminRowActions.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import PortalEmptyState from '@/components/staff/PortalEmptyState.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
@@ -17,18 +18,6 @@ defineOptions({
 defineProps<{
     publications: AdminPublication[];
 }>();
-
-function remove(publication: AdminPublication): void {
-    if (
-        !window.confirm(
-            `Remove "${publication.title}" from the website? The file will be deleted.`,
-        )
-    ) {
-        return;
-    }
-
-    router.delete(destroy.url(publication.id), { preserveScroll: true });
-}
 </script>
 
 <template>
@@ -115,23 +104,14 @@ function remove(publication: AdminPublication): void {
                                 >
                             </td>
                             <td class="px-4 py-3">
-                                <div class="flex justify-end gap-4">
-                                    <Link
-                                        :href="edit(publication.id)"
-                                        class="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:underline dark:text-brand-200"
-                                    >
-                                        <Pencil class="size-4" />
-                                        Edit
-                                    </Link>
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 font-semibold text-destructive hover:underline"
-                                        @click="remove(publication)"
-                                    >
-                                        <Trash2 class="size-4" />
-                                        Remove
-                                    </button>
-                                </div>
+                                <AdminRowActions
+                                    :edit-href="edit.url(publication.id)"
+                                    :destroy-url="destroy.url(publication.id)"
+                                    :confirm-message="`Remove &quot;${publication.title}&quot; from the website? The file will be deleted.`"
+                                    content-type="publications"
+                                    :content-id="publication.id"
+                                    :is-published="publication.is_published"
+                                />
                             </td>
                         </tr>
                     </tbody>

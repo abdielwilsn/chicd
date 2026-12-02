@@ -10,13 +10,15 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-    <section class="border-b-[6px] border-sun-400 bg-brand-900 text-white">
+    <section
+        class="border-b border-border bg-background text-brand-900 dark:text-foreground"
+    >
         <div
             class="portal-container flex flex-col gap-6 py-9 sm:flex-row sm:items-end sm:justify-between sm:py-12"
         >
             <div class="min-w-0">
                 <p
-                    class="mb-2 font-display text-[0.95rem] font-bold tracking-[0.14em] text-sun-300 uppercase"
+                    class="mb-2 font-display text-[0.95rem] font-bold tracking-[0.14em] text-brand-700 uppercase dark:text-sun-300"
                 >
                     {{ eyebrow }}
                 </p>
@@ -27,7 +29,7 @@ withDefaults(defineProps<Props>(), {
                 </h1>
                 <div
                     v-if="$slots.default"
-                    class="mt-3 text-[1.0625rem] leading-relaxed text-brand-100"
+                    class="mt-3 text-[1.0625rem] leading-relaxed text-muted-foreground"
                 >
                     <slot />
                 </div>

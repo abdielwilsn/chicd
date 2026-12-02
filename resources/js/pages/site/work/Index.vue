@@ -17,15 +17,23 @@ import {
 import getInvolved from '@/routes/get-involved';
 import resources from '@/routes/resources';
 import work from '@/routes/work';
-import type { AddedProgramme, Post } from '@/types';
+import type { AddedProgramme, FlagshipCovers, Post } from '@/types';
 
-defineProps<{
+const props = defineProps<{
+    /** Main photographs chosen for the flagship programmes. */
+    flagshipCovers: FlagshipCovers;
     /** Programmes added after the flagship ones. */
     programmes: AddedProgramme[];
     latestPosts: Post[];
 }>();
 
-const [surl, safeHousing] = flagshipProgrammes;
+/** The flagship programmes, with any main photograph chosen in the gallery. */
+const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({
+    ...programme,
+    image:
+        props.flagshipCovers[programme.slug as keyof FlagshipCovers] ??
+        programme.image,
+}));
 </script>
 
 <template>
@@ -47,7 +55,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                 <SiteButton href="#thematic-areas" variant="donate">
                     Thematic Areas
                 </SiteButton>
-                <SiteButton href="#programmes" variant="ghostLight">
+                <SiteButton href="#programmes" variant="outline">
                     Programmes
                 </SiteButton>
             </template>
@@ -87,7 +95,7 @@ const [surl, safeHousing] = flagshipProgrammes;
 
         <section
             id="thematic-areas"
-            class="scroll-mt-28 bg-cream py-20 sm:py-24"
+            class="scroll-mt-28 bg-white py-20 sm:py-24"
         >
             <div class="site-container">
                 <SectionIntro
@@ -278,12 +286,12 @@ const [surl, safeHousing] = flagshipProgrammes;
                         reverse
                     >
                         <p
-                            class="font-display text-[1rem] font-bold tracking-[0.12em] text-sun-300 uppercase"
+                            class="font-display text-[1rem] font-bold tracking-[0.12em] text-sun-700 uppercase"
                         >
                             Providing Safety, Shelter and Dignity
                         </p>
                         <h3
-                            class="mt-3 font-heading text-[1.6rem] leading-tight font-bold text-white sm:text-[2.2rem]"
+                            class="mt-3 font-heading text-[1.6rem] leading-tight font-bold text-ink sm:text-[2.2rem]"
                         >
                             Safe Housing Programme for Vulnerable Adults
                         </h3>
@@ -322,11 +330,11 @@ const [surl, safeHousing] = flagshipProgrammes;
                             </p>
                         </div>
                         <div
-                            class="mt-7 space-y-6 border-l-4 border-sun-400 bg-brand-800 p-5 sm:p-6"
+                            class="mt-7 space-y-6 border-l-4 border-sun-400 bg-white p-5 sm:p-6"
                         >
                             <div>
                                 <h4
-                                    class="font-heading text-xl font-bold text-white"
+                                    class="font-heading text-xl font-bold text-ink"
                                 >
                                     Our Commitment to Residents
                                 </h4>
@@ -357,7 +365,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                             </div>
                             <div>
                                 <h4
-                                    class="font-heading text-xl font-bold text-white"
+                                    class="font-heading text-xl font-bold text-ink"
                                 >
                                     Enquiries and Support
                                 </h4>
@@ -381,13 +389,13 @@ const [surl, safeHousing] = flagshipProgrammes;
                         <div class="mt-8 flex flex-wrap gap-3">
                             <SiteButton
                                 :href="work.safeHousing.url()"
-                                variant="light"
+                                variant="primary"
                             >
                                 Learn About Safe Housing
                             </SiteButton>
                             <SiteButton
                                 :href="`${work.safeHousing.url()}#enquiry`"
-                                variant="ghostLight"
+                                variant="outline"
                             >
                                 Make a Confidential Enquiry
                             </SiteButton>
@@ -474,7 +482,7 @@ const [surl, safeHousing] = flagshipProgrammes;
             <template #actions>
                 <SiteButton
                     :href="getInvolved.partnerships.url()"
-                    variant="light"
+                    variant="primary"
                 >
                     Partner With CHICD
                 </SiteButton>

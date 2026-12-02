@@ -127,7 +127,7 @@ const journey = [
             </div>
         </section>
 
-        <section class="bg-cream py-20 sm:py-24">
+        <section class="bg-white py-20 sm:py-24">
             <div class="site-container">
                 <SectionIntro title="Our Journey" />
                 <ol class="mt-14 grid gap-10 lg:grid-cols-4 lg:gap-8">

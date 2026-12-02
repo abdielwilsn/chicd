@@ -4,11 +4,20 @@ import CallToAction from '@/components/site/CallToAction.vue';
 import PageHeader from '@/components/site/PageHeader.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
+import ProgrammePhotos from '@/components/site/ProgrammePhotos.vue';
 import SitePhoto from '@/components/site/SitePhoto.vue';
 import { siteImages, surlProjects } from '@/lib/siteContent';
 import { donate } from '@/routes';
 import getInvolved from '@/routes/get-involved';
 import work from '@/routes/work';
+import type { MediaItem } from '@/types';
+
+const props = defineProps<{
+    /** The main photograph chosen in the gallery, if any. */
+    cover: { src: string; alt: string } | null;
+    /** Photographs and videos shown under the programme. */
+    photos: MediaItem[];
+}>();
 
 const donateToSurl = donate.url({ query: { fund: 'surl' } });
 </script>
@@ -18,7 +27,7 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
 
     <div>
         <PageHeader
-            :image="siteImages.surl"
+            :image="props.cover ?? siteImages.surl"
             eyebrow="Show Up Ready to Learn (SURL)"
             title="Every Child Deserves to Show Up Ready to Learn"
             :breadcrumbs="[
@@ -37,7 +46,7 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
                 <SiteButton :href="donateToSurl" variant="donate" size="lg">
                     Support SURL
                 </SiteButton>
-                <SiteButton href="#projects" variant="ghostLight" size="lg">
+                <SiteButton href="#projects" variant="outline" size="lg">
                     Explore Our Projects
                 </SiteButton>
             </template>
@@ -92,7 +101,7 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
             </div>
         </section>
 
-        <section id="projects" class="scroll-mt-28 bg-cream py-20 sm:py-24">
+        <section id="projects" class="scroll-mt-28 bg-white py-20 sm:py-24">
             <div class="site-container">
                 <SectionIntro
                     eyebrow="Our Projects"
@@ -127,6 +136,8 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
                 </ul>
             </div>
         </section>
+
+        <ProgrammePhotos :photos="photos" />
 
         <CallToAction tone="sun" title="Help a Child Show Up Ready to Learn">
             <p>

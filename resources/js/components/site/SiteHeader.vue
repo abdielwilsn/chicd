@@ -22,7 +22,10 @@ const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
 const page = usePage();
 
 const mainNavigation = computed(() =>
-    mainNavigationWithProgrammes(page.props.site.programmes),
+    mainNavigationWithProgrammes(
+        page.props.site.programmes,
+        page.props.site.showTeamPage,
+    ),
 );
 
 const openGroup = ref<string | null>(null);

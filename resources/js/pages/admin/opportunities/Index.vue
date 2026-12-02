@@ -108,6 +108,9 @@ function status(opportunity: AdminOpportunity): {
                                 <AdminRowActions
                                     :edit-href="edit.url(opportunity.id)"
                                     :destroy-url="destroy.url(opportunity.id)"
+                                    content-type="opportunities"
+                                    :content-id="opportunity.id"
+                                    :is-published="opportunity.is_published"
                                     :confirm-message="`Remove &quot;${opportunity.title}&quot; from the website?`"
                                 />
                             </td>

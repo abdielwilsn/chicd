@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\Permission;
 use App\Enums\TeamSection;
+use App\Models\SiteSetting;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -60,4 +62,44 @@ test('removing someone deletes their photograph', function () {
 
     expect(TeamMember::count())->toBe(0);
     Storage::disk('public')->assertMissing('team/photo.jpg');
+});
+
+test('an administrator shows and hides the whole Leadership & Team page', function () {
+    $this->actingAs($this->admin)->get(route('admin.team.index'))->assertInertia(fn ($page) => $page->where('isPageVisible', false));
+
+    $this->actingAs($this->admin)->put(route('admin.team.page-visibility'), ['is_visible' => true])->assertRedirect();
+
+    expect(SiteSetting::showsTeamPage())->toBeTrue();
+    $this->get(route('about.leadership'))->assertOk();
+
+    $this->actingAs($this->admin)->put(route('admin.team.page-visibility'), ['is_visible' => false]);
+
+    expect(SiteSetting::showsTeamPage())->toBeFalse();
+});
+
+test('only administrators who can publish may show or hide the page', function () {
+    $editor = User::factory()->restrictedAdmin([Permission::EditWebsite])->create();
+
+    $this->actingAs($editor)->put(route('admin.team.page-visibility'), ['is_visible' => true])->assertForbidden();
+
+    expect(SiteSetting::showsTeamPage())->toBeFalse();
+});
+
+test('an administrator rearranges people', function () {
+    $first = TeamMember::factory()->leadership()->create(['sort_order' => 1]);
+    $second = TeamMember::factory()->leadership()->create(['sort_order' => 2]);
+
+    $this->actingAs($this->admin)->put(route('admin.team.order'), ['ids' => [$second->id, $first->id]])->assertRedirect();
+
+    expect($second->refresh()->sort_order)->toBe(1)
+        ->and($first->refresh()->sort_order)->toBe(2);
+});
+
+test('editors who cannot publish cannot rearrange people already on the website', function () {
+    $editor = User::factory()->restrictedAdmin([Permission::EditWebsite])->create();
+    $member = TeamMember::factory()->create(['sort_order' => 5]);
+
+    $this->actingAs($editor)->put(route('admin.team.order'), ['ids' => [$member->id]])->assertForbidden();
+
+    expect($member->refresh()->sort_order)->toBe(5);
 });

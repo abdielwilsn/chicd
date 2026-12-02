@@ -3,8 +3,8 @@
 namespace App\Enums;
 
 /**
- * Where a leave request is. Only approved leave stops working days counting
- * as absences.
+ * Where a request is. Only approved leave and absence stop working days
+ * counting as absences.
  */
 enum LeaveStatus: string
 {
@@ -19,7 +19,7 @@ enum LeaveStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'Waiting for approval',
+            self::Pending => 'Under review',
             self::Approved => 'Approved',
             self::Declined => 'Declined',
             self::Cancelled => 'Cancelled',

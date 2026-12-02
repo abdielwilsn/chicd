@@ -140,7 +140,7 @@ const policyContent = computed(() => content[props.policy]);
         <section class="py-16 sm:py-20">
             <div class="site-container max-w-3xl">
                 <div
-                    class="flex gap-3 border-l-4 border-sun-400 bg-cream p-5 text-stone-700"
+                    class="flex gap-3 border-l-4 border-sun-400 bg-white p-5 text-stone-700"
                 >
                     <Info class="mt-0.5 size-5 shrink-0 text-brand-600" />
                     <p>

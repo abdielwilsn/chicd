@@ -21,7 +21,7 @@ withDefaults(defineProps<Props>(), {
 <template>
     <section
         :class="
-            image ? 'bg-white' : 'border-b-[6px] border-sun-400 bg-brand-900'
+            image ? 'bg-white' : 'border-b border-stone-200 bg-white'
         "
     >
         <div v-if="image" class="relative h-60 sm:h-80 lg:h-[27rem]">
@@ -37,21 +37,21 @@ withDefaults(defineProps<Props>(), {
             :class="image ? 'relative -mt-16 sm:-mt-28 lg:-mt-40' : ''"
         >
             <div
-                class="text-white"
+                class="text-brand-900"
                 :class="
                     image
-                        ? 'max-w-3xl border-t-[6px] border-sun-400 bg-brand-900 px-5 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12'
+                        ? 'max-w-3xl border-t-[6px] border-sun-400 bg-white shadow-[0_20px_40px_-24px_rgb(10_36_25/0.35)] px-5 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12'
                         : 'max-w-4xl py-14 sm:py-20'
                 "
             >
                 <nav
                     v-if="breadcrumbs.length"
                     aria-label="Breadcrumb"
-                    class="mb-6 text-[0.9rem] text-brand-200"
+                    class="mb-6 text-[0.9rem] text-stone-500"
                 >
                     <ol class="flex flex-wrap items-center gap-2">
                         <li>
-                            <Link :href="home()" class="hover:text-white"
+                            <Link :href="home()" class="hover:text-brand-700"
                                 >Home</Link
                             >
                         </li>
@@ -60,10 +60,10 @@ withDefaults(defineProps<Props>(), {
                             :key="crumb.href"
                             class="flex items-center gap-2"
                         >
-                            <span class="text-sun-400" aria-hidden="true"
+                            <span class="text-sun-500" aria-hidden="true"
                                 >/</span
                             >
-                            <Link :href="crumb.href" class="hover:text-white">{{
+                            <Link :href="crumb.href" class="hover:text-brand-700">{{
                                 crumb.title
                             }}</Link>
                         </li>
@@ -71,7 +71,7 @@ withDefaults(defineProps<Props>(), {
                 </nav>
                 <p
                     v-if="eyebrow"
-                    class="mb-3 font-display text-[1rem] font-bold tracking-[0.14em] text-sun-300 uppercase"
+                    class="mb-3 font-display text-[1rem] font-bold tracking-[0.14em] text-brand-700 uppercase"
                 >
                     {{ eyebrow }}
                 </p>
@@ -82,7 +82,7 @@ withDefaults(defineProps<Props>(), {
                 </h1>
                 <div
                     v-if="$slots.default"
-                    class="mt-6 space-y-4 text-[1.0625rem] leading-relaxed text-brand-100 sm:text-lg"
+                    class="mt-6 space-y-4 text-[1.0625rem] leading-relaxed text-stone-700 sm:text-lg"
                 >
                     <slot />
                 </div>

@@ -37,7 +37,7 @@ class CreateStaffAccount extends Command
             return self::FAILURE;
         }
 
-        $role = $this->option('admin') ? UserRole::Admin : UserRole::Staff;
+        $role = $this->option('admin') ? UserRole::SuperAdmin : UserRole::Staff;
         $user = $inviteStaffMember->handle($this->argument('name'), $this->argument('email'), $role);
 
         $this->components->info(sprintf('%s account created for %s. A link to set the password was emailed to %s.', $role->label(), $user->name, $user->email));

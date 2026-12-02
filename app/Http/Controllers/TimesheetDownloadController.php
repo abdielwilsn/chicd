@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Timesheets\BuildMonthlyTimesheet;
 use App\Actions\Timesheets\DownloadTimesheets;
 use App\Concerns\ResolvesRequestedMonth;
+use App\Models\Timesheet;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
@@ -22,9 +23,9 @@ class TimesheetDownloadController extends Controller
     {
         $month = $this->monthFromPath($month);
         $user = $request->user();
-        $review = $user->timesheets()->forMonth($month)->with('approver')->first();
+        $review = $user->timesheets()->forMonth($month)->with(Timesheet::ReviewRelations)->first();
 
-        abort_unless($review?->isApproved(), 404);
+        abort_unless($review?->isLocked(), 404);
 
         return $download->handle($format, $month, [[
             'user' => $user,

@@ -1,12 +1,21 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { UserPlus, Users } from '@lucide/vue';
+import { Head, router } from '@inertiajs/vue3';
+import { ArrowDown, ArrowUp, Eye, EyeOff, UserPlus, Users } from '@lucide/vue';
 import AdminRowActions from '@/components/admin/AdminRowActions.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import PortalEmptyState from '@/components/staff/PortalEmptyState.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
 import StatusBadge from '@/components/staff/StatusBadge.vue';
-import { create, destroy, edit, index } from '@/routes/admin/team';
+import { usePermissions } from '@/composables/usePermissions';
+import about from '@/routes/about';
+import {
+    create,
+    destroy,
+    edit,
+    index,
+    order,
+    pageVisibility,
+} from '@/routes/admin/team';
 import type { AdminTeamMember } from '@/types';
 
 defineOptions({
@@ -15,9 +24,55 @@ defineOptions({
     },
 });
 
-defineProps<{
+const props = defineProps<{
     members: AdminTeamMember[];
+    /** Whether visitors can see the Leadership & Team page. */
+    isPageVisible: boolean;
 }>();
+
+const { can } = usePermissions();
+
+const setPageVisible = (isVisible: boolean): void => {
+    if (
+        !window.confirm(
+            isVisible
+                ? 'Show the Leadership & Team page on the website? It will appear in the menus straight away.'
+                : 'Hide the Leadership & Team page? Visitors will no longer be able to open it.',
+        )
+    ) {
+        return;
+    }
+
+    router.put(
+        pageVisibility.url(),
+        { is_visible: isVisible },
+        { preserveScroll: true },
+    );
+};
+
+/** The people in the same section, in page order. */
+const sectionOf = (member: AdminTeamMember): AdminTeamMember[] =>
+    props.members.filter((each) => each.section === member.section);
+
+const move = (member: AdminTeamMember, offset: -1 | 1): void => {
+    const ids = sectionOf(member).map((each) => each.id);
+    const from = ids.indexOf(member.id);
+    const to = from + offset;
+
+    if (to < 0 || to >= ids.length) {
+        return;
+    }
+
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+
+    router.put(order.url(), { ids }, { preserveScroll: true });
+};
+
+const isFirstInSection = (member: AdminTeamMember): boolean =>
+    sectionOf(member)[0]?.id === member.id;
+
+const isLastInSection = (member: AdminTeamMember): boolean =>
+    sectionOf(member).at(-1)?.id === member.id;
 </script>
 
 <template>
@@ -37,7 +92,51 @@ defineProps<{
             </template>
         </PortalPageHeader>
 
-        <div class="portal-container py-8 sm:py-10">
+        <div class="portal-container space-y-8 py-8 sm:py-10">
+            <section
+                class="flex flex-wrap items-center gap-4 border-l-4 bg-card px-5 py-4 ring-1 ring-border"
+                :class="isPageVisible ? 'border-brand-600' : 'border-sun-400'"
+                aria-labelledby="team-page-visibility"
+            >
+                <div class="min-w-0 flex-1">
+                    <h2
+                        id="team-page-visibility"
+                        class="font-heading text-lg font-bold"
+                    >
+                        Leadership &amp; Team page:
+                        {{ isPageVisible ? 'shown on the website' : 'hidden' }}
+                    </h2>
+                    <p class="text-[0.95rem] text-muted-foreground">
+                        <template v-if="isPageVisible"
+                            >Visitors can open it from the About Us
+                            menu.</template
+                        >
+                        <template v-else
+                            >Visitors cannot open it and it is left out of the
+                            menus. You can still
+                            <a
+                                :href="about.leadership.url()"
+                                target="_blank"
+                                rel="noopener"
+                                class="font-semibold underline"
+                                >preview it</a
+                            >.</template
+                        >
+                    </p>
+                </div>
+                <SiteButton
+                    v-if="can('website.publish')"
+                    type="button"
+                    :variant="isPageVisible ? 'outline' : 'primary'"
+                    size="sm"
+                    @click="setPageVisible(!isPageVisible)"
+                >
+                    <EyeOff v-if="isPageVisible" />
+                    <Eye v-else />
+                    {{ isPageVisible ? 'Hide the page' : 'Show the page' }}
+                </SiteButton>
+            </section>
+
             <div
                 v-if="members.length"
                 class="overflow-x-auto border-y border-border bg-card"
@@ -86,8 +185,27 @@ defineProps<{
                             <td class="px-4 py-3">
                                 {{ member.section_label }}
                             </td>
-                            <td class="px-4 py-3 tabular-nums">
-                                {{ member.sort_order }}
+                            <td class="px-4 py-3">
+                                <div class="flex gap-1">
+                                    <button
+                                        type="button"
+                                        class="rounded p-1.5 hover:bg-secondary disabled:opacity-30"
+                                        :disabled="isFirstInSection(member)"
+                                        :aria-label="`Move ${member.name} earlier`"
+                                        @click="move(member, -1)"
+                                    >
+                                        <ArrowUp class="size-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded p-1.5 hover:bg-secondary disabled:opacity-30"
+                                        :disabled="isLastInSection(member)"
+                                        :aria-label="`Move ${member.name} later`"
+                                        @click="move(member, 1)"
+                                    >
+                                        <ArrowDown class="size-4" />
+                                    </button>
+                                </div>
                             </td>
                             <td class="px-4 py-3">
                                 <StatusBadge
@@ -105,6 +223,9 @@ defineProps<{
                                 <AdminRowActions
                                     :edit-href="edit.url(member.id)"
                                     :destroy-url="destroy.url(member.id)"
+                                    content-type="team"
+                                    :content-id="member.id"
+                                    :is-published="member.is_published"
                                     :confirm-message="`Remove ${member.name} from the team page?`"
                                 />
                             </td>

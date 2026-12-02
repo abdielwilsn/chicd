@@ -25,9 +25,10 @@ return [
     ],
 
     'social' => [
-        'facebook' => env('CHICD_SOCIAL_FACEBOOK'),
-        'instagram' => env('CHICD_SOCIAL_INSTAGRAM'),
-        'linkedin' => env('CHICD_SOCIAL_LINKEDIN'),
+        'facebook' => env('CHICD_SOCIAL_FACEBOOK', 'https://www.facebook.com/profile.php?id=61563665696031'),
+        'instagram' => env('CHICD_SOCIAL_INSTAGRAM', 'https://www.instagram.com/chicdorg'),
+        'tiktok' => env('CHICD_SOCIAL_TIKTOK', 'https://www.tiktok.com/@chicdorg7'),
+        'linkedin' => env('CHICD_SOCIAL_LINKEDIN', 'https://www.linkedin.com/company/centre-for-health-innovation-and-community-development-chicd/'),
     ],
 
     /*
@@ -85,15 +86,17 @@ return [
     'timezone' => env('CHICD_TIMEZONE', 'Africa/Lagos'),
 
     /*
-    | Working days (ISO day numbers, 1 = Monday) and the start of the working
-    | day. A working day with no office or field record, no approved leave and
-    | no public holiday counts as an absence. Starting work after the start
-    | time plus the grace period counts as late.
+    | The organisation's working days (ISO day numbers, 1 = Monday) and hours.
+    | They apply to every staff member without their own hours (set on the
+    | Staff accounts page). A working day with no office or field record, no
+    | approved leave and no public holiday counts as an absence. Starting work
+    | after the scheduled start plus the grace period counts as late.
     */
 
     'working_hours' => [
         'days' => [1, 2, 3, 4, 5],
         'start' => env('CHICD_WORKDAY_START', '08:00'),
+        'end' => env('CHICD_WORKDAY_END', '17:00'),
         'grace_minutes' => (int) env('CHICD_LATENESS_GRACE_MINUTES', 15),
     ],
 

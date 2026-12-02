@@ -141,3 +141,27 @@ test('staff cannot clock out of another person\'s session', function () {
     $response->assertNotFound();
     expect($attendance->refresh()->clocked_out_at)->toBeNull();
 });
+
+test('staff clocking in at a location approved only for them are within the geofence', function () {
+    Office::factory()->create(['latitude' => 5.0377, 'longitude' => 7.9128]);
+    $fieldSite = Office::factory()->create(['name' => 'Ikot Ekpene school', 'latitude' => 5.0400, 'longitude' => 7.9128, 'is_for_everyone' => false]);
+    $assigned = User::factory()->create();
+    $fieldSite->assignedStaff()->attach($assigned);
+
+    $this->actingAs($assigned)->post(route('office-attendances.store'), locationOutsideOffice())->assertSessionHasNoErrors();
+
+    $attendance = OfficeAttendance::sole();
+    expect($attendance->office_id)->toBe($fieldSite->id)
+        ->and($attendance->clocked_in_within_geofence)->toBeTrue();
+});
+
+test('a location approved for other staff does not count for someone not assigned to it', function () {
+    $office = Office::factory()->create(['latitude' => 5.0377, 'longitude' => 7.9128]);
+    Office::factory()->create(['latitude' => 5.0400, 'longitude' => 7.9128, 'is_for_everyone' => false]);
+
+    $this->actingAs(User::factory()->create())->post(route('office-attendances.store'), locationOutsideOffice())->assertSessionHasNoErrors();
+
+    $attendance = OfficeAttendance::sole();
+    expect($attendance->office_id)->toBe($office->id)
+        ->and($attendance->clocked_in_within_geofence)->toBeFalse();
+});

@@ -62,9 +62,11 @@ const subjects = [
                                 >
                                     Office
                                 </p>
-                                <p class="mt-1 text-ink">
+                                <address
+                                    class="mt-1 whitespace-pre-line text-ink not-italic"
+                                >
                                     {{ contact.address }}
-                                </p>
+                                </address>
                             </div>
                         </li>
                         <li v-if="contact.email" class="flex gap-4 py-5">

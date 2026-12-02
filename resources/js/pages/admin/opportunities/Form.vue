@@ -170,7 +170,7 @@ function submit(): void {
                             id="application_url"
                             label="Application link"
                             note="(optional)"
-                            hint="Without one, visitors are asked to contact CHICD."
+                            hint="Where Apply Now sends applicants, in a new tab: a Google Form, Microsoft Form, Typeform or any other web address. Without one, applicants are asked to email CHICD. You can change or remove it at any time."
                             :error="form.errors.application_url"
                         >
                             <input

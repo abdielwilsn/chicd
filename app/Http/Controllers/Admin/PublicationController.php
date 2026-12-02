@@ -10,6 +10,7 @@ use App\Http\Resources\AdminPublicationResource;
 use App\Models\Publication;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -71,6 +72,8 @@ class PublicationController extends Controller
      */
     public function update(SavePublicationRequest $request, Publication $publication): RedirectResponse
     {
+        Gate::authorize('change-website-content', $publication);
+
         $this->save($request, $publication);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('":title" was saved.', ['title' => $publication->title])]);
@@ -83,6 +86,8 @@ class PublicationController extends Controller
      */
     public function destroy(Publication $publication): RedirectResponse
     {
+        Gate::authorize('change-website-content', $publication);
+
         $files = array_filter([$publication->file_path, $publication->cover_image_path]);
 
         $publication->delete();
@@ -109,7 +114,7 @@ class PublicationController extends Controller
             'summary' => $request->filled('summary') ? $request->string('summary')->toString() : null,
             'is_featured' => $request->boolean('is_featured') && $request->enum('category', PublicationCategory::class) === PublicationCategory::AnnualReport,
         ]);
-        $publication->publishWhen($request->boolean('is_published'));
+        $publication->publishWhenPermitted($request->boolean('is_published'), $request->user());
 
         if ($file = $request->file('file')) {
             $replacedFiles[] = $publication->file_path;

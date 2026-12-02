@@ -97,7 +97,7 @@ const ways = [
                 </SiteButton>
                 <SiteButton
                     :href="getInvolved.volunteer.url()"
-                    variant="ghostLight"
+                    variant="outline"
                     size="lg"
                 >
                     Become a Volunteer

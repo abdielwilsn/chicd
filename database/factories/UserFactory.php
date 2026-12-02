@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -61,12 +62,26 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that the user has the Admin level of access.
+     * Indicate that the user is a super administrator, with every permission.
      */
     public function admin(): static
     {
         return $this->state(fn (array $attributes) => [
+            'role' => UserRole::SuperAdmin,
+        ]);
+    }
+
+    /**
+     * Indicate that the user is a restricted administrator with only the
+     * given permissions (and the ones they imply).
+     *
+     * @param  list<Permission>  $permissions
+     */
+    public function restrictedAdmin(array $permissions = []): static
+    {
+        return $this->state(fn (array $attributes) => [
             'role' => UserRole::Admin,
+            'permissions' => Permission::withImplied($permissions),
         ]);
     }
 }

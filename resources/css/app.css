@@ -73,8 +73,8 @@
     --color-olive-700: #536223;
     --color-olive-800: #434f1d;
 
-    --color-cream: #f6f0e3;
-    --color-cream-deep: #ece2cc;
+    --color-cream: #faf8f4;
+    --color-cream-deep: #f1ede4;
     --color-ink: #1c2420;
 }
 
@@ -163,11 +163,10 @@
 :root {
     /*
       Staff portal and auth pages use the website palette through the
-      component tokens: navy blue for primary actions, cream for quiet
-      surfaces, stone for lines, and a deep-navy sidebar like the site's
-      utility bar and footer.
+      component tokens: navy blue for primary actions, a light warm tint
+      for quiet surfaces, stone for lines, and a white sidebar with navy text.
     */
-    --background: #fbf9f4;
+    --background: #ffffff;
     --foreground: #1c2420;
     --card: #ffffff;
     --card-foreground: #1c2420;
@@ -175,9 +174,9 @@
     --popover-foreground: #1c2420;
     --primary: #022a5c;
     --primary-foreground: #ffffff;
-    --secondary: #f6f0e3;
+    --secondary: #f7f5f0;
     --secondary-foreground: #001d46;
-    --muted: #f3eee2;
+    --muted: #f5f4f1;
     --muted-foreground: #57534e;
     --accent: #f2f7ff;
     --accent-foreground: #001d46;
@@ -192,15 +191,15 @@
     --chart-4: #b4532f;
     --chart-5: #66782b;
     --radius: 0.25rem;
-    --sidebar-background: #000c25;
-    --sidebar-foreground: #e2eefe;
-    --sidebar-primary: #ee7408;
-    --sidebar-primary-foreground: #000c25;
-    --sidebar-accent: #001d46;
-    --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: #001d46;
-    --sidebar-ring: #ee7408;
-    --sidebar: #000c25;
+    --sidebar-background: #ffffff;
+    --sidebar-foreground: #1c2420;
+    --sidebar-primary: #022a5c;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f2f7ff;
+    --sidebar-accent-foreground: #001d46;
+    --sidebar-border: #e7e5e4;
+    --sidebar-ring: #264d82;
+    --sidebar: #ffffff;
 }
 
 .dark {

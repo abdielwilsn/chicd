@@ -2,19 +2,27 @@
 
 use App\Http\Controllers\Admin\AttendanceOverviewController;
 use App\Http\Controllers\Admin\AttendanceRecordController;
+use App\Http\Controllers\Admin\ContentPublicationController;
 use App\Http\Controllers\Admin\CorrectionRequestController as AdminCorrectionRequestController;
+use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\DonationController as AdminDonationController;
-use App\Http\Controllers\Admin\LeaveRequestController as AdminLeaveRequestController;
 use App\Http\Controllers\Admin\MediaItemController as AdminMediaItemController;
 use App\Http\Controllers\Admin\OpportunityController as AdminOpportunityController;
+use App\Http\Controllers\Admin\OrganisationStatisticController;
 use App\Http\Controllers\Admin\PayrollController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Admin\ProgrammeController as AdminProgrammeController;
 use App\Http\Controllers\Admin\PublicationController as AdminPublicationController;
 use App\Http\Controllers\Admin\PublicHolidayController;
+use App\Http\Controllers\Admin\RequestReportController;
+use App\Http\Controllers\Admin\StaffAccessController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\TeamMemberController as AdminTeamMemberController;
 use App\Http\Controllers\Admin\TimesheetController;
+use App\Http\Controllers\Admin\TimesheetSettingsController;
+use App\Http\Controllers\Admin\WebsiteSettingsController;
+use App\Http\Controllers\Admin\WorkLocationController;
+use App\Http\Controllers\Admin\WorkScheduleController;
 use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\CorrectionRequestController;
 use App\Http\Controllers\DashboardController;
@@ -26,13 +34,18 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadershipController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\NewsletterSubscriptionController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OfficeAttendanceController;
 use App\Http\Controllers\OpportunityController;
+use App\Http\Controllers\PayslipController;
 use App\Http\Controllers\PaystackWebhookController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicationController;
+use App\Http\Controllers\RequestCommentController;
+use App\Http\Controllers\RequestReviewController;
 use App\Http\Controllers\TimesheetDownloadController;
+use App\Http\Controllers\TimesheetReviewController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -52,8 +65,8 @@ Route::prefix('about')->name('about.')->group(function () {
 
 Route::prefix('our-work')->name('work.')->group(function () {
     Route::get('/', [ProgrammeController::class, 'index'])->name('index');
-    Route::inertia('show-up-ready-to-learn', 'site/work/Surl')->name('surl');
-    Route::inertia('safe-housing', 'site/work/SafeHousing')->name('safe-housing');
+    Route::get('show-up-ready-to-learn', [ProgrammeController::class, 'surl'])->name('surl');
+    Route::get('safe-housing', [ProgrammeController::class, 'safeHousing'])->name('safe-housing');
     Route::get('programmes/{programme:slug}', [ProgrammeController::class, 'show'])->name('programme');
 });
 
@@ -121,13 +134,52 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('attendance.corrections.store');
     Route::get('my-leave', [LeaveRequestController::class, 'index'])->name('leave.index');
     Route::post('my-leave', [LeaveRequestController::class, 'store'])->middleware('throttle:20,1')->name('leave.store');
+    Route::get('my-leave/history.{format}', [LeaveRequestController::class, 'history'])->where('format', 'pdf|csv')->name('leave.history');
+    Route::get('my-leave/{leaveRequest}', [LeaveRequestController::class, 'show'])->can('viewOwn', 'leaveRequest')->name('leave.show');
     Route::delete('my-leave/{leaveRequest}', [LeaveRequestController::class, 'cancel'])
         ->can('cancel', 'leaveRequest')
         ->name('leave.cancel');
+    Route::get('requests/{leaveRequest}/decision.pdf', [LeaveRequestController::class, 'decision'])->can('view', 'leaveRequest')->name('leave.decision');
+    Route::post('requests/{leaveRequest}/comments/{requestEvent}/replies', [RequestCommentController::class, 'reply'])
+        ->can('view', 'leaveRequest')
+        ->middleware('throttle:30,1')
+        ->name('requests.replies.store');
+
+    Route::get('reviews', [RequestReviewController::class, 'index'])->name('reviews.index');
+    Route::get('reviews/{leaveRequest}', [RequestReviewController::class, 'show'])->can('review', 'leaveRequest')->name('reviews.show');
+    Route::post('reviews/{leaveRequest}/recommendation', [RequestReviewController::class, 'recommend'])->can('recommend', 'leaveRequest')->name('reviews.recommend');
+    Route::post('reviews/{leaveRequest}/decision', [RequestReviewController::class, 'decide'])->can('decide', 'leaveRequest')->name('reviews.decide');
+    Route::post('reviews/{leaveRequest}/comments', [RequestCommentController::class, 'store'])
+        ->can('comment', 'leaveRequest')
+        ->middleware('throttle:30,1')
+        ->name('reviews.comments.store');
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/{notification}', [NotificationController::class, 'show'])->name('notifications.show');
+    Route::post('notifications/read', [NotificationController::class, 'markAllRead'])->name('notifications.read');
 
     Route::get('my-attendance/{month}/timesheet.{format}', TimesheetDownloadController::class)
         ->where(['month' => '\d{4}-\d{2}', 'format' => 'pdf|csv'])
         ->name('attendance.timesheet.download');
+    Route::post('my-attendance/{month}/resubmission', [AttendanceHistoryController::class, 'resubmit'])
+        ->where('month', '\d{4}-\d{2}')
+        ->name('attendance.timesheet.resubmit');
+
+    Route::get('my-payslips', [PayslipController::class, 'index'])->name('payslips.index');
+    Route::get('my-payslips/{month}', [PayslipController::class, 'show'])->where('month', '\d{4}-\d{2}')->name('payslips.show');
+    Route::get('my-payslips/{month}/payslip.pdf', [PayslipController::class, 'download'])->where('month', '\d{4}-\d{2}')->name('payslips.download');
+
+    Route::get('timesheet-reviews', [TimesheetReviewController::class, 'index'])->name('timesheet-reviews.index');
+    Route::post('timesheet-reviews/{month}/submission', [TimesheetReviewController::class, 'submitAll'])
+        ->where('month', '\d{4}-\d{2}')
+        ->name('timesheet-reviews.submit-all');
+    Route::prefix('timesheet-reviews/{user}/{month}')->where(['month' => '\d{4}-\d{2}'])->middleware('can:review-timesheets-of,user')->name('timesheet-reviews.')->group(function () {
+        Route::get('/', [TimesheetReviewController::class, 'show'])->name('show');
+        Route::post('return', [TimesheetReviewController::class, 'returnForCorrection'])->name('return');
+        Route::post('approval', [TimesheetReviewController::class, 'approve'])->name('approve');
+        Route::post('submission', [TimesheetReviewController::class, 'submit'])->name('submit');
+        Route::get('timesheet.{format}', [TimesheetReviewController::class, 'download'])->where('format', 'pdf|csv')->name('download');
+    });
 });
 
 /*
@@ -137,61 +189,136 @@ Route::middleware(['auth', 'verified'])->group(function () {
 */
 
 Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('attendance', [AttendanceOverviewController::class, 'index'])->name('attendance.index');
+    Route::middleware('can:attendance.review')->group(function () {
+        Route::get('attendance', [AttendanceOverviewController::class, 'index'])->name('attendance.index');
 
-    Route::get('leave', [AdminLeaveRequestController::class, 'index'])->name('leave.index');
-    Route::patch('leave/{leaveRequest}', [AdminLeaveRequestController::class, 'update'])->name('leave.update');
-    Route::post('public-holidays', [PublicHolidayController::class, 'store'])->name('holidays.store');
-    Route::delete('public-holidays/{publicHoliday}', [PublicHolidayController::class, 'destroy'])->name('holidays.destroy');
+        Route::prefix('staff/{user}/timesheets/{month}')->where(['month' => '\d{4}-\d{2}'])->middleware('can:access-staff-member,user')->name('timesheets.')->group(function () {
+            Route::get('/', [TimesheetController::class, 'show'])->name('show');
+            Route::middleware('can:review-timesheets-of,user')->group(function () {
+                Route::post('return', [TimesheetController::class, 'returnForCorrection'])->name('return');
+                Route::post('approval', [TimesheetController::class, 'approve'])->name('approve');
+                Route::post('submission', [TimesheetController::class, 'submit'])->name('submit');
+            });
+            Route::post('finalisation', [TimesheetController::class, 'finalise'])->middleware('can:timesheets.finalise')->name('finalise');
+            Route::delete('approval', [TimesheetController::class, 'reopen'])->name('reopen');
+        });
 
-    Route::get('payroll', [PayrollController::class, 'index'])->name('payroll.index');
-    Route::prefix('staff/{user}/payroll/{month}')->where(['month' => '\d{4}-\d{2}'])->name('payroll.')->group(function () {
-        Route::patch('/', [PayrollController::class, 'update'])->name('update');
-        Route::post('approval', [PayrollController::class, 'approve'])->name('approve');
-        Route::delete('approval', [PayrollController::class, 'reopen'])->name('reopen');
-        Route::post('payment', [PayrollController::class, 'markPaid'])->name('pay');
+        Route::post('timesheets/{month}/finalisation', [TimesheetController::class, 'finaliseAll'])
+            ->where('month', '\d{4}-\d{2}')
+            ->middleware('can:timesheets.finalise')
+            ->name('timesheets.finalise-all');
+
+        Route::patch('office-attendances/{officeAttendance}', [AttendanceRecordController::class, 'updateOfficeAttendance'])->name('office-attendances.update');
+        Route::patch('field-activities/{fieldActivity}', [AttendanceRecordController::class, 'updateFieldActivity'])->name('field-activities.update');
+
+        Route::get('corrections', [AdminCorrectionRequestController::class, 'index'])->name('corrections.index');
+        Route::patch('corrections/{correctionRequest}', [AdminCorrectionRequestController::class, 'update'])->name('corrections.update');
     });
 
-    Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
-    Route::post('staff', [StaffController::class, 'store'])->middleware('throttle:20,1')->name('staff.store');
-    Route::patch('staff/{user}', [StaffController::class, 'update'])->name('staff.update');
-    Route::put('staff/{user}/salary', [StaffController::class, 'updateSalary'])->name('staff.salary');
-    Route::post('staff/{user}/password-link', [StaffController::class, 'sendPasswordLink'])
-        ->middleware('throttle:10,1')
-        ->name('staff.password-link');
-    Route::post('staff/{user}/deactivation', [StaffController::class, 'deactivate'])->name('staff.deactivate');
-    Route::delete('staff/{user}/deactivation', [StaffController::class, 'reactivate'])->name('staff.reactivate');
-
-    Route::get('timesheets/{month}/consolidated.{format}', [TimesheetController::class, 'consolidated'])
-        ->where(['month' => '\d{4}-\d{2}', 'format' => 'pdf|csv'])
-        ->name('timesheets.consolidated');
-
-    Route::prefix('staff/{user}/timesheets/{month}')->where(['month' => '\d{4}-\d{2}'])->name('timesheets.')->group(function () {
-        Route::get('/', [TimesheetController::class, 'show'])->name('show');
-        Route::post('approval', [TimesheetController::class, 'approve'])->name('approve');
-        Route::delete('approval', [TimesheetController::class, 'reopen'])->name('reopen');
-        Route::get('timesheet.{format}', [TimesheetController::class, 'download'])
-            ->where('format', 'pdf|csv')
-            ->name('download');
+    Route::middleware(['can:attendance.review', 'can:reports.download'])->group(function () {
+        Route::get('timesheets/{month}/consolidated.{format}', [TimesheetController::class, 'consolidated'])
+            ->where(['month' => '\d{4}-\d{2}', 'format' => 'pdf|csv'])
+            ->name('timesheets.consolidated');
+        Route::get('staff/{user}/timesheets/{month}/timesheet.{format}', [TimesheetController::class, 'download'])
+            ->where(['month' => '\d{4}-\d{2}', 'format' => 'pdf|csv'])
+            ->middleware('can:access-staff-member,user')
+            ->name('timesheets.download');
     });
 
-    Route::patch('office-attendances/{officeAttendance}', [AttendanceRecordController::class, 'updateOfficeAttendance'])->name('office-attendances.update');
-    Route::patch('field-activities/{fieldActivity}', [AttendanceRecordController::class, 'updateFieldActivity'])->name('field-activities.update');
+    Route::get('requests/export.{format}', [RequestReportController::class, 'export'])
+        ->where('format', 'pdf|csv')
+        ->middleware('can:reports.download')
+        ->name('requests.export');
 
-    Route::resource('publications', AdminPublicationController::class)->except('show');
-    Route::resource('programmes', AdminProgrammeController::class)->except('show');
-    Route::resource('team', AdminTeamMemberController::class)->parameters(['team' => 'teamMember'])->except('show');
-    Route::resource('opportunities', AdminOpportunityController::class)->except('show');
-    Route::resource('news', AdminPostController::class)->parameters(['news' => 'post'])->except('show');
-    Route::resource('gallery', AdminMediaItemController::class)->parameters(['gallery' => 'mediaItem'])->except('show');
+    Route::middleware('can:working-hours.manage')->group(function () {
+        Route::post('public-holidays', [PublicHolidayController::class, 'store'])->name('holidays.store');
+        Route::delete('public-holidays/{publicHoliday}', [PublicHolidayController::class, 'destroy'])->name('holidays.destroy');
+    });
 
-    Route::get('donations', [AdminDonationController::class, 'index'])->name('donations.index');
-    Route::get('donations/{month}/donations.csv', [AdminDonationController::class, 'export'])
-        ->where('month', '\d{4}-\d{2}')
-        ->name('donations.export');
+    Route::middleware('can:timesheets.configure')->group(function () {
+        Route::get('timesheet-settings', [TimesheetSettingsController::class, 'edit'])->name('timesheet-settings.edit');
+        Route::put('timesheet-settings', [TimesheetSettingsController::class, 'update'])->name('timesheet-settings.update');
+    });
 
-    Route::get('corrections', [AdminCorrectionRequestController::class, 'index'])->name('corrections.index');
-    Route::patch('corrections/{correctionRequest}', [AdminCorrectionRequestController::class, 'update'])->name('corrections.update');
+    Route::get('attendance-settings', [WorkLocationController::class, 'index'])->name('attendance-settings.index');
+    Route::middleware('can:work-locations.manage')->group(function () {
+        Route::post('work-locations', [WorkLocationController::class, 'store'])->name('work-locations.store');
+        Route::put('work-locations/{office}', [WorkLocationController::class, 'update'])->name('work-locations.update');
+        Route::delete('work-locations/{office}', [WorkLocationController::class, 'destroy'])->name('work-locations.destroy');
+    });
+
+    Route::get('payroll', [PayrollController::class, 'index'])->middleware('can:salaries.view')->name('payroll.index');
+    Route::prefix('staff/{user}/payroll/{month}')->where(['month' => '\d{4}-\d{2}'])->middleware('can:access-staff-member,user')->name('payroll.')->group(function () {
+        Route::patch('/', [PayrollController::class, 'update'])->middleware('can:payroll.adjustments')->name('update');
+        Route::get('payslip.pdf', [PayrollController::class, 'payslip'])->middleware('can:salaries.view')->name('payslip');
+        Route::middleware('can:payroll.run')->group(function () {
+            Route::post('approval', [PayrollController::class, 'approve'])->name('approve');
+            Route::delete('approval', [PayrollController::class, 'reopen'])->name('reopen');
+            Route::post('payment', [PayrollController::class, 'markPaid'])->name('pay');
+        });
+    });
+
+    Route::get('staff', [StaffController::class, 'index'])->middleware('can:staff.view')->name('staff.index');
+    Route::post('staff', [StaffController::class, 'store'])->middleware(['can:staff.manage', 'throttle:20,1'])->name('staff.store');
+    Route::middleware('can:access-staff-member,user')->group(function () {
+        Route::middleware('can:staff.manage')->group(function () {
+            Route::patch('staff/{user}', [StaffController::class, 'update'])->name('staff.update');
+            Route::post('staff/{user}/password-link', [StaffController::class, 'sendPasswordLink'])
+                ->middleware('throttle:10,1')
+                ->name('staff.password-link');
+            Route::post('staff/{user}/deactivation', [StaffController::class, 'deactivate'])->name('staff.deactivate');
+            Route::delete('staff/{user}/deactivation', [StaffController::class, 'reactivate'])->name('staff.reactivate');
+        });
+        Route::put('staff/{user}/salary', [StaffController::class, 'updateSalary'])->middleware('can:salaries.configure')->name('staff.salary');
+        Route::put('staff/{user}/access', [StaffAccessController::class, 'update'])->middleware('can:permissions.manage')->name('staff.access');
+        Route::middleware('can:working-hours.manage')->scopeBindings()->group(function () {
+            Route::put('staff/{user}/working-hours', [WorkScheduleController::class, 'update'])->name('staff.working-hours');
+            Route::post('staff/{user}/schedule-exceptions', [WorkScheduleController::class, 'storeException'])->name('staff.schedule-exceptions.store');
+            Route::delete('staff/{user}/schedule-exceptions/{workScheduleException}', [WorkScheduleController::class, 'destroyException'])->name('staff.schedule-exceptions.destroy');
+        });
+    });
+
+    Route::middleware(['can:staff.manage', 'can:staff.all-units'])->group(function () {
+        Route::post('departments', [DepartmentController::class, 'store'])->name('departments.store');
+        Route::patch('departments/{department}', [DepartmentController::class, 'update'])->name('departments.update');
+        Route::delete('departments/{department}', [DepartmentController::class, 'destroy'])->name('departments.destroy');
+    });
+
+    Route::put('published/{contentType}/{id}', [ContentPublicationController::class, 'update'])
+        ->middleware('can:website.publish')
+        ->whereIn('contentType', array_keys(ContentPublicationController::ContentTypes))
+        ->whereNumber('id')
+        ->name('content.publication');
+
+    Route::middleware('can:website.publish')->group(function () {
+        Route::put('team/page-visibility', [AdminTeamMemberController::class, 'updatePageVisibility'])->name('team.page-visibility');
+        Route::get('website-settings', [WebsiteSettingsController::class, 'edit'])->name('website-settings.edit');
+        Route::put('website-settings', [WebsiteSettingsController::class, 'update'])->name('website-settings.update');
+    });
+
+    Route::middleware('can:website.edit')->group(function () {
+        Route::resource('publications', AdminPublicationController::class)->except('show');
+        Route::put('team/order', [AdminTeamMemberController::class, 'reorder'])->name('team.order');
+        Route::resource('team', AdminTeamMemberController::class)->parameters(['team' => 'teamMember'])->except('show');
+        Route::resource('opportunities', AdminOpportunityController::class)->except('show');
+        Route::resource('news', AdminPostController::class)->parameters(['news' => 'post'])->except('show');
+        Route::put('gallery/order', [AdminMediaItemController::class, 'reorder'])->name('gallery.order');
+        Route::resource('gallery', AdminMediaItemController::class)->parameters(['gallery' => 'mediaItem'])->except('show');
+    });
+
+    Route::resource('programmes', AdminProgrammeController::class)->middleware('can:programmes.manage')->except('show');
+
+    Route::resource('statistics', OrganisationStatisticController::class)
+        ->middleware('can:statistics.manage')
+        ->parameters(['statistics' => 'statistic'])
+        ->only(['index', 'store', 'update', 'destroy']);
+
+    Route::middleware('can:donations.manage')->group(function () {
+        Route::get('donations', [AdminDonationController::class, 'index'])->name('donations.index');
+        Route::get('donations/{month}/donations.csv', [AdminDonationController::class, 'export'])
+            ->where('month', '\d{4}-\d{2}')
+            ->name('donations.export');
+    });
 });
 
 require __DIR__.'/settings.php';

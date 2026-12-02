@@ -1,12 +1,24 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ChevronLeft, ChevronRight, TriangleAlert } from '@lucide/vue';
+import {
+    ChevronLeft,
+    ChevronRight,
+    FileDown,
+    TriangleAlert,
+} from '@lucide/vue';
 import { reactive, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
 import StatusBadge from '@/components/staff/StatusBadge.vue';
-import { approve, index, pay, reopen, update } from '@/routes/admin/payroll';
+import {
+    approve,
+    index,
+    pay,
+    payslip,
+    reopen,
+    update,
+} from '@/routes/admin/payroll';
 import { show as showTimesheet } from '@/routes/admin/timesheets';
 import type { PayrollRow } from '@/types';
 
@@ -107,7 +119,7 @@ const moveBackToPending = (row: PayrollRow): void => {
                 >
                     <SiteButton
                         :href="index.url({ query: { month: previousMonth } })"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -125,7 +137,7 @@ const moveBackToPending = (row: PayrollRow): void => {
                                 : undefined
                         "
                         :disabled="!nextMonth"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -305,6 +317,14 @@ const moveBackToPending = (row: PayrollRow): void => {
                                 Move back to Pending
                             </button>
                         </template>
+                        <a
+                            v-if="row.status !== 'pending'"
+                            :href="payslip.url(route(row))"
+                            class="inline-flex items-center gap-1.5 text-[0.9rem] font-semibold text-brand-700 hover:underline dark:text-brand-200"
+                        >
+                            <FileDown class="size-4" />
+                            Payslip (PDF)
+                        </a>
                         <InputError :message="rowErrors[row.id]" />
                     </div>
                 </li>

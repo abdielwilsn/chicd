@@ -15,12 +15,17 @@ const tone = computed(() => {
         case 'resolved':
         case 'successful':
         case 'paid':
+        case 'finalised':
             return 'bg-brand-100 text-brand-900 dark:bg-brand-900 dark:text-brand-100';
         case 'declined':
         case 'failed':
         case 'abandoned':
         case 'cancelled':
             return 'bg-secondary text-muted-foreground';
+        case 'submitted':
+            return 'bg-brand-600 text-white dark:bg-brand-700';
+        case 'returned':
+            return 'bg-destructive/15 text-destructive';
         default:
             return 'bg-sun-100 text-sun-700 dark:bg-sun-700/40 dark:text-sun-100';
     }
