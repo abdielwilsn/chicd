@@ -23,14 +23,17 @@ class InviteStaffMember
      * Create the account and send the invitation. The email address counts as
      * verified because the admin vouches for it and the invitation can only be
      * used from that inbox.
+     *
+     * @param  array<string, mixed>  $details  Employment details and salary, as column values
      */
-    public function handle(string $name, string $email, UserRole $role): User
+    public function handle(string $name, string $email, UserRole $role, array $details = []): User
     {
         $user = new User([
             'name' => $name,
             'email' => Str::lower($email),
             'password' => Hash::make(Str::password(40)),
         ]);
+        $user->forceFill($details);
         $user->role = $role;
         $user->email_verified_at = now();
         $user->save();

@@ -11,4 +11,8 @@ export type NavItem = {
     href: NonNullable<InertiaLinkProps['href']>;
     icon?: LucideIcon;
     isActive?: boolean;
+    /** Shown only to users with this permission. */
+    permission?: string;
+    /** A count shown beside the title, such as requests waiting. */
+    badge?: number;
 };

@@ -94,7 +94,7 @@ trait CorrectsAttendanceRecords
 
         $owner = $this->correctedRecord()->user;
 
-        if (Timesheet::isApprovedFor($owner, $originalStart) || ($newStart && Timesheet::isApprovedFor($owner, $newStart))) {
+        if (Timesheet::isLockedFor($owner, $originalStart) || ($newStart && Timesheet::isLockedFor($owner, $newStart))) {
             $validator->errors()->add('record', 'This month\'s timesheet is approved. Reopen it before making corrections.');
         }
 

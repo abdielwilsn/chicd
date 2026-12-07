@@ -41,7 +41,7 @@ defineProps<{
                 >
                     <SiteButton
                         :href="index.url({ query: { month: previousMonth } })"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -59,7 +59,7 @@ defineProps<{
                                 : undefined
                         "
                         :disabled="!nextMonth"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >

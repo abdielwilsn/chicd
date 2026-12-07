@@ -88,7 +88,7 @@ const methods = [
                     </div>
                 </div>
                 <aside
-                    class="space-y-10 border-t-[6px] border-forest-600 bg-cream p-8 sm:p-10 lg:col-span-5"
+                    class="space-y-10 border-t-[6px] border-forest-600 bg-white p-8 sm:p-10 lg:col-span-5"
                 >
                     <div>
                         <h2

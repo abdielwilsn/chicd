@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\FlagshipProgramme;
+use App\Http\Resources\MediaItemResource;
 use App\Http\Resources\PostResource;
 use App\Http\Resources\ProgrammeResource;
+use App\Models\MediaItem;
 use App\Models\Post;
 use App\Models\Programme;
 use Inertia\Inertia;
@@ -18,6 +21,7 @@ class ProgrammeController extends Controller
     public function index(): Response
     {
         return Inertia::render('site/work/Index', [
+            'flagshipCovers' => MediaItem::flagshipCovers(),
             'programmes' => ProgrammeResource::collection(
                 Programme::query()->published()->ordered()->get()
             )->resolve(),
@@ -28,7 +32,24 @@ class ProgrammeController extends Controller
     }
 
     /**
-     * Show an added programme on the standard programme page.
+     * Show the Show Up Ready to Learn page with its photographs.
+     */
+    public function surl(): Response
+    {
+        return $this->flagship(FlagshipProgramme::Surl, 'site/work/Surl');
+    }
+
+    /**
+     * Show the Safe Housing page with its photographs.
+     */
+    public function safeHousing(): Response
+    {
+        return $this->flagship(FlagshipProgramme::SafeHousing, 'site/work/SafeHousing');
+    }
+
+    /**
+     * Show an added programme on the standard programme page, with the
+     * photographs shown under it.
      */
     public function show(Programme $programme): Response
     {
@@ -36,6 +57,19 @@ class ProgrammeController extends Controller
 
         return Inertia::render('site/work/Programme', [
             'programme' => ProgrammeResource::make($programme)->resolve(),
+            'photos' => MediaItemResource::collection(MediaItem::shownOnProgrammePage('programme-'.$programme->id))->resolve(),
+        ]);
+    }
+
+    /**
+     * A flagship programme's designed page, with the main photograph and
+     * the other photographs chosen for it.
+     */
+    private function flagship(FlagshipProgramme $programme, string $component): Response
+    {
+        return Inertia::render($component, [
+            'cover' => MediaItem::flagshipCovers()[$programme->value] ?? null,
+            'photos' => MediaItemResource::collection(MediaItem::shownOnProgrammePage($programme->value))->resolve(),
         ]);
     }
 }

@@ -47,7 +47,12 @@ const applyHref = computed(() => {
         >
             <p>{{ opportunity.summary }}</p>
             <template v-if="!opportunity.is_closed" #actions>
-                <SiteButton :href="applyHref" variant="donate" size="lg">
+                <SiteButton
+                    :href="applyHref"
+                    variant="donate"
+                    size="lg"
+                    :new-tab="!!opportunity.application_url"
+                >
                     Apply Now
                 </SiteButton>
             </template>
@@ -58,7 +63,7 @@ const applyHref = computed(() => {
                 <div class="lg:col-span-8">
                     <p
                         v-if="opportunity.is_closed"
-                        class="mb-10 flex items-start gap-3 border-l-4 border-terracotta-600 bg-cream px-5 py-4 font-semibold text-ink"
+                        class="mb-10 flex items-start gap-3 border-l-4 border-terracotta-600 bg-white px-5 py-4 font-semibold text-ink"
                         role="status"
                     >
                         <CircleAlert
@@ -87,7 +92,7 @@ const applyHref = computed(() => {
                 </div>
 
                 <aside class="lg:col-span-4">
-                    <div class="border-t-[5px] border-sun-400 bg-cream p-6">
+                    <div class="border-t-[5px] border-sun-400 bg-white p-6">
                         <h2
                             class="font-display text-xl font-bold tracking-[0.06em] text-brand-800 uppercase"
                         >
@@ -134,9 +139,21 @@ const applyHref = computed(() => {
                             <SiteButton
                                 v-if="!opportunity.is_closed"
                                 :href="applyHref"
+                                :new-tab="!!opportunity.application_url"
                             >
                                 Apply Now
                             </SiteButton>
+                            <p
+                                v-if="
+                                    !opportunity.is_closed &&
+                                    opportunity.application_platform
+                                "
+                                class="text-[0.95rem] text-stone-600"
+                            >
+                                Applications are made on
+                                {{ opportunity.application_platform }}, which
+                                opens in a new tab.
+                            </p>
                         </div>
                     </div>
                 </aside>

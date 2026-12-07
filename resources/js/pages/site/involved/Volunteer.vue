@@ -145,7 +145,7 @@ const areasOfInterest = [
             </div>
         </section>
 
-        <section id="apply" class="scroll-mt-28 bg-cream py-20 sm:py-24">
+        <section id="apply" class="scroll-mt-28 bg-white py-20 sm:py-24">
             <div class="site-container grid gap-14 lg:grid-cols-12 lg:gap-16">
                 <div class="lg:col-span-5">
                     <SectionIntro title="Apply to volunteer">

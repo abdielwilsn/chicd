@@ -14,13 +14,15 @@ class OfficeAttendanceController extends Controller
     /**
      * Clock in at the office.
      *
-     * The time comes from the server, not the device. A location outside the
-     * geofence is recorded and flagged for review rather than refused.
+     * The time comes from the server, not the device. The location is checked
+     * against the nearest approved location the staff member may work at. A
+     * location outside it is recorded and flagged for review rather than
+     * refused.
      */
     public function store(ClockInRequest $request): RedirectResponse
     {
         $location = $request->locationAttributes('clock_in');
-        $geofence = Office::checkGeofence($location['clock_in_latitude'], $location['clock_in_longitude']);
+        $geofence = Office::checkGeofence($location['clock_in_latitude'], $location['clock_in_longitude'], user: $request->user());
 
         $request->user()->officeAttendances()->create([
             ...$location,

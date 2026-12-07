@@ -1,29 +1,39 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import {
     KeyRound,
+    Clock3,
+    Pencil,
     ShieldCheck,
+    ShieldUser,
     UserMinus,
     UserPlus,
     UserRoundCheck,
 } from '@lucide/vue';
-import { reactive, watch } from 'vue';
-import AdminField from '@/components/admin/AdminField.vue';
+import { computed, reactive, ref, watch } from 'vue';
+import DepartmentsPanel from '@/components/admin/staff/DepartmentsPanel.vue';
+import StaffAccessDialog from '@/components/admin/staff/StaffAccessDialog.vue';
+import StaffDetailsDialog from '@/components/admin/staff/StaffDetailsDialog.vue';
+import WorkingHoursDialog from '@/components/admin/staff/WorkingHoursDialog.vue';
 import InputError from '@/components/InputError.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
-import PortalPanel from '@/components/staff/PortalPanel.vue';
-import { Spinner } from '@/components/ui/spinner';
+import { usePermissions } from '@/composables/usePermissions';
 import {
     deactivate,
     index,
     passwordLink,
     reactivate,
     salary,
-    store,
-    update,
 } from '@/routes/admin/staff';
-import type { AdminStaffMember, Option } from '@/types';
+import type {
+    AdminStaffMember,
+    Colleague,
+    Department,
+    Option,
+    PermissionGroup,
+    WeeklySchedule,
+} from '@/types';
 
 defineOptions({
     layout: {
@@ -34,24 +44,42 @@ defineOptions({
 const props = defineProps<{
     staff: AdminStaffMember[];
     formerStaff: AdminStaffMember[];
-    roles: Option[];
+    departments: Department[];
+    colleagues: Colleague[];
+    roles: (Option & { description: string })[];
+    employmentTypes: Option[];
+    permissionCatalogue: PermissionGroup[];
+    organisationSchedule: WeeklySchedule;
+    today: string;
 }>();
 
-const form = useForm({
-    name: '',
-    email: '',
-    role: 'staff',
-});
+const { can } = usePermissions();
 
-const addStaffMember = (): void => {
-    form.post(store.url(), {
-        preserveScroll: true,
-        onSuccess: () => form.reset(),
-    });
+/**
+ * The staff member whose details, access or hours are open, if any. Looked
+ * up from the props so the dialog shows changes saved while it is open.
+ */
+const selectedId = ref<number | null>(null);
+const selected = computed(
+    () => props.staff.find((member) => member.id === selectedId.value) ?? null,
+);
+const isDetailsOpen = ref(false);
+const isAccessOpen = ref(false);
+const isHoursOpen = ref(false);
+
+const openDetails = (member: AdminStaffMember | null): void => {
+    selectedId.value = member?.id ?? null;
+    isDetailsOpen.value = true;
 };
 
-const changeRole = (member: AdminStaffMember, role: string): void => {
-    router.patch(update.url(member.id), { role }, { preserveScroll: true });
+const openAccess = (member: AdminStaffMember): void => {
+    selectedId.value = member.id;
+    isAccessOpen.value = true;
+};
+
+const openHours = (member: AdminStaffMember): void => {
+    selectedId.value = member.id;
+    isHoursOpen.value = true;
 };
 
 /** The salary being typed for each staff member, in naira, keyed by id. */
@@ -62,7 +90,8 @@ watch(
     (staff) => {
         for (const member of staff) {
             salaries[member.id] =
-                member.monthly_salary === null
+                member.monthly_salary === null ||
+                member.monthly_salary === undefined
                     ? ''
                     : String(member.monthly_salary);
         }
@@ -76,6 +105,21 @@ const saveSalary = (member: AdminStaffMember): void => {
         { monthly_salary: salaries[member.id] },
         { preserveScroll: true },
     );
+};
+
+const naira = (amount: number | null | undefined): string =>
+    amount === null || amount === undefined
+        ? 'Not set'
+        : `₦${amount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
+
+const accessSummary = (member: AdminStaffMember): string => {
+    if (member.role !== 'admin') {
+        return member.role_label;
+    }
+
+    const count = member.permissions.length;
+
+    return `${member.role_label} · ${count} ${count === 1 ? 'permission' : 'permissions'}`;
 };
 
 const sendPasswordLink = (member: AdminStaffMember): void => {
@@ -105,105 +149,50 @@ const reactivateAccount = (member: AdminStaffMember): void => {
     <div>
         <PortalPageHeader eyebrow="Admin" title="Staff accounts">
             <p>
-                Everyone who can sign in to the staff portal. Admins can also
-                review attendance, run payroll, manage donations and edit the
-                website. Salaries are only ever shown to admins.
+                Everyone who can sign in to the staff portal, their unit,
+                reporting lines and level of access. Salaries are shown only to
+                administrators allowed to see them.
             </p>
+            <template v-if="can('staff.manage')" #actions>
+                <SiteButton type="button" @click="openDetails(null)">
+                    <UserPlus />
+                    Add a staff member
+                </SiteButton>
+            </template>
         </PortalPageHeader>
 
         <div class="portal-container space-y-10 py-8 sm:py-10">
-            <PortalPanel title="Add a staff member" :icon="UserPlus">
-                <form
-                    class="grid gap-5 sm:grid-cols-2"
-                    @submit.prevent="addStaffMember"
-                >
-                    <AdminField
-                        id="staff-name"
-                        label="Full name"
-                        :error="form.errors.name"
-                    >
-                        <input
-                            id="staff-name"
-                            v-model="form.name"
-                            type="text"
-                            required
-                            autocomplete="off"
-                            class="portal-input"
-                            :aria-invalid="!!form.errors.name"
-                        />
-                    </AdminField>
-                    <AdminField
-                        id="staff-email"
-                        label="Email address"
-                        hint="They sign in with this address."
-                        :error="form.errors.email"
-                    >
-                        <input
-                            id="staff-email"
-                            v-model="form.email"
-                            type="email"
-                            required
-                            autocomplete="off"
-                            class="portal-input"
-                            :aria-invalid="!!form.errors.email"
-                        />
-                    </AdminField>
-                    <AdminField
-                        id="staff-role"
-                        label="Permissions"
-                        :error="form.errors.role"
-                    >
-                        <select
-                            id="staff-role"
-                            v-model="form.role"
-                            class="portal-input"
-                        >
-                            <option
-                                v-for="role in roles"
-                                :key="role.value"
-                                :value="role.value"
-                            >
-                                {{ role.label }}
-                            </option>
-                        </select>
-                    </AdminField>
-                    <div class="flex items-end">
-                        <SiteButton type="submit" :disabled="form.processing">
-                            <Spinner v-if="form.processing" />
-                            Add and email a password link
-                        </SiteButton>
-                    </div>
-                    <p
-                        class="text-[0.95rem] text-muted-foreground sm:col-span-2"
-                    >
-                        The staff member is emailed a link to choose their own
-                        password. No one else ever sees it.
-                    </p>
-                </form>
-            </PortalPanel>
-
             <section class="space-y-3">
                 <h2 class="font-heading text-2xl font-bold">
                     {{ staff.length }}
                     {{ staff.length === 1 ? 'account' : 'accounts' }}
                 </h2>
                 <div class="overflow-x-auto border-y border-border bg-card">
-                    <table class="w-full min-w-[60rem] text-left">
+                    <table class="w-full min-w-[68rem] text-left">
                         <thead
                             class="bg-secondary font-display text-[0.85rem] font-bold tracking-[0.1em] uppercase"
                         >
                             <tr>
                                 <th class="px-4 py-3">Staff member</th>
-                                <th class="px-4 py-3">Permissions</th>
-                                <th class="px-4 py-3">Monthly salary</th>
-                                <th class="px-4 py-3">Sign-in</th>
+                                <th class="px-4 py-3">Unit and reporting</th>
+                                <th class="px-4 py-3">Access</th>
+                                <th
+                                    v-if="can('salaries.view')"
+                                    class="px-4 py-3"
+                                >
+                                    Monthly salary
+                                </th>
                                 <th class="px-4 py-3">
                                     <span class="sr-only">Actions</span>
                                 </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">
-                            <tr v-for="member in staff" :key="member.id">
+                            <tr
+                                v-for="member in staff"
+                                :key="member.id"
+                                class="align-top"
+                            >
                                 <td class="px-4 py-3">
                                     <span class="font-heading font-bold">{{
                                         member.name
@@ -215,46 +204,65 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                                     >
                                     <span
                                         class="block text-[0.9rem] text-muted-foreground"
-                                        >{{ member.email }} · added
-                                        {{ member.added_on }}</span
+                                    >
+                                        <template v-if="member.staff_number"
+                                            >{{ member.staff_number }} ·
+                                        </template>
+                                        {{ member.job_title ?? 'No job title' }}
+                                    </span>
+                                    <span
+                                        class="block text-[0.9rem] text-muted-foreground"
+                                        >{{ member.email }}</span
+                                    >
+                                    <span
+                                        v-if="member.has_two_factor"
+                                        class="mt-1 flex items-center gap-1.5 text-[0.9rem]"
+                                    >
+                                        <ShieldCheck
+                                            class="size-4 text-brand-600"
+                                        />
+                                        Two-factor on
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-[0.95rem]">
+                                    <span class="block font-semibold">{{
+                                        member.department ?? 'No unit'
+                                    }}</span>
+                                    <span
+                                        v-if="member.line_manager"
+                                        class="block text-muted-foreground"
+                                        >Line manager:
+                                        {{ member.line_manager }}</span
+                                    >
+                                    <span
+                                        v-if="member.supervisor"
+                                        class="block text-muted-foreground"
+                                        >Supervisor:
+                                        {{ member.supervisor }}</span
+                                    >
+                                    <span
+                                        v-if="member.employment_type_label"
+                                        class="block text-muted-foreground"
+                                        >{{ member.employment_type_label
+                                        }}<template
+                                            v-if="member.employment_started_on"
+                                        >
+                                            since
+                                            {{
+                                                member.employment_started_on
+                                            }}</template
+                                        ></span
                                     >
                                 </td>
-                                <td class="px-4 py-3">
-                                    <span v-if="member.is_current_user">{{
-                                        member.role_label
-                                    }}</span>
-                                    <template v-else>
-                                        <label
-                                            :for="`role-${member.id}`"
-                                            class="sr-only"
-                                            >Permissions for
-                                            {{ member.name }}</label
-                                        >
-                                        <select
-                                            :id="`role-${member.id}`"
-                                            :value="member.role"
-                                            class="portal-input w-36 py-2"
-                                            @change="
-                                                changeRole(
-                                                    member,
-                                                    (
-                                                        $event.target as HTMLSelectElement
-                                                    ).value,
-                                                )
-                                            "
-                                        >
-                                            <option
-                                                v-for="role in roles"
-                                                :key="role.value"
-                                                :value="role.value"
-                                            >
-                                                {{ role.label }}
-                                            </option>
-                                        </select>
-                                    </template>
+                                <td class="px-4 py-3 text-[0.95rem]">
+                                    {{ accessSummary(member) }}
                                 </td>
-                                <td class="px-4 py-3">
+                                <td
+                                    v-if="can('salaries.view')"
+                                    class="px-4 py-3"
+                                >
                                     <form
+                                        v-if="can('salaries.configure')"
                                         class="flex items-center gap-2"
                                         @submit.prevent="saveSalary(member)"
                                     >
@@ -280,51 +288,83 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                                             Save
                                         </button>
                                     </form>
-                                </td>
-                                <td class="px-4 py-3 text-[0.95rem]">
-                                    <span
-                                        v-if="member.has_two_factor"
-                                        class="flex items-center gap-1.5"
-                                    >
-                                        <ShieldCheck
-                                            class="size-4 text-brand-600"
-                                        />
-                                        Two-factor on
-                                    </span>
-                                    <span v-else class="text-muted-foreground"
-                                        >Password only</span
-                                    >
+                                    <span v-else class="tabular-nums">{{
+                                        naira(member.monthly_salary)
+                                    }}</span>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <div
-                                        v-if="!member.is_current_user"
-                                        class="flex flex-col items-end gap-2"
-                                    >
+                                    <div class="flex flex-col items-end gap-2">
                                         <SiteButton
+                                            v-if="can('staff.manage')"
                                             type="button"
                                             variant="link"
-                                            @click="sendPasswordLink(member)"
+                                            @click="openDetails(member)"
                                         >
-                                            <KeyRound />
-                                            Email a password link
+                                            <Pencil />
+                                            Details
                                         </SiteButton>
-                                        <button
+                                        <SiteButton
+                                            v-if="
+                                                can('permissions.manage') &&
+                                                !member.is_current_user
+                                            "
                                             type="button"
-                                            class="inline-flex items-center gap-1.5 font-semibold text-destructive hover:underline"
-                                            @click="deactivateAccount(member)"
+                                            variant="link"
+                                            @click="openAccess(member)"
                                         >
-                                            <UserMinus class="size-4" />
-                                            Deactivate (left CHICD)
-                                        </button>
+                                            <ShieldUser />
+                                            Access
+                                        </SiteButton>
+                                        <SiteButton
+                                            v-if="can('working-hours.manage')"
+                                            type="button"
+                                            variant="link"
+                                            @click="openHours(member)"
+                                        >
+                                            <Clock3 />
+                                            Working hours
+                                        </SiteButton>
+                                        <template
+                                            v-if="
+                                                can('staff.manage') &&
+                                                !member.is_current_user
+                                            "
+                                        >
+                                            <SiteButton
+                                                type="button"
+                                                variant="link"
+                                                @click="
+                                                    sendPasswordLink(member)
+                                                "
+                                            >
+                                                <KeyRound />
+                                                Email a password link
+                                            </SiteButton>
+                                            <button
+                                                type="button"
+                                                class="inline-flex items-center gap-1.5 font-semibold text-destructive hover:underline"
+                                                @click="
+                                                    deactivateAccount(member)
+                                                "
+                                            >
+                                                <UserMinus class="size-4" />
+                                                Deactivate (left CHICD)
+                                            </button>
+                                        </template>
                                     </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <InputError :message="$page.props.errors.role" />
                 <InputError :message="$page.props.errors.account" />
             </section>
+
+            <DepartmentsPanel
+                v-if="can('staff.manage') && can('staff.all-units')"
+                :departments="departments"
+                :colleagues="colleagues"
+            />
 
             <section v-if="formerStaff.length" class="space-y-3">
                 <div>
@@ -359,6 +399,7 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                             >
                         </div>
                         <SiteButton
+                            v-if="can('staff.manage')"
                             type="button"
                             variant="link"
                             class="ml-auto"
@@ -371,5 +412,26 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                 </ul>
             </section>
         </div>
+
+        <StaffDetailsDialog
+            v-model:open="isDetailsOpen"
+            :member="selected"
+            :departments="departments"
+            :colleagues="colleagues"
+            :employment-types="employmentTypes"
+            :roles="roles"
+        />
+        <WorkingHoursDialog
+            v-model:open="isHoursOpen"
+            :member="selected"
+            :organisation-schedule="organisationSchedule"
+            :today="today"
+        />
+        <StaffAccessDialog
+            v-model:open="isAccessOpen"
+            :member="selected"
+            :roles="roles"
+            :catalogue="permissionCatalogue"
+        />
     </div>
 </template>

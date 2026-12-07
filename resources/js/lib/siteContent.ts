@@ -29,71 +29,71 @@ export type SiteImage = {
 /**
  * Photographs used across the website.
  *
- * These are TEMPORARY stock photos (Unsplash licence) used until CHICD's own
- * photographs are ready. To replace one, overwrite the file of the same name
- * in public/images/placeholders/ (or change its src) and update the alt text.
- * Unsplash photo IDs are noted so the source can be traced.
+ * CHICD's own photographs live in public/images/photos/; the original camera
+ * file name is noted so the full-size picture can be found again. Entries
+ * still pointing at public/images/placeholders/ are TEMPORARY stock photos
+ * (Unsplash licence, photo ID noted) until CHICD has a suitable picture.
  */
 export const siteImages = {
-    /** photo-1687422809654-579d81c29d32 (cropped to remove phone numbers chalked on a freezer) */
+    /** CHICD photo: SURL uniform handover (_87A2844). */
     hero: {
-        src: '/images/placeholders/hero.jpg',
-        alt: 'A smiling trader holding a mobile phone at her market stall',
+        src: '/images/photos/hero.jpg',
+        alt: "Pupils cheering in their new school uniforms from CHICD's SURL programme",
     },
-    /** photo-1761666519794-ad6fbcef058b */
+    /** CHICD photo: SURL school visit (_87A2979). */
     community: {
-        src: '/images/placeholders/community.jpg',
-        alt: 'Older community members seated together at a gathering',
+        src: '/images/photos/community.jpg',
+        alt: 'Pupils, parents and CHICD staff together in a school hall',
     },
-    /** photo-1783408355447-b01a88767e6a */
+    /** CHICD photo: team portrait (_87A2415). */
     story: {
-        src: '/images/placeholders/story.jpg',
-        alt: 'Two health workers in scrubs walking along a community street',
+        src: '/images/photos/story.jpg',
+        alt: 'The CHICD team seated together beside a CHICD banner',
     },
     /** photo-1735792339621-2846f164b78f */
     health: {
         src: '/images/placeholders/health.jpg',
         alt: 'A smiling mother sitting beside her young child',
     },
-    /** photo-1576089275954-40cd98bfcfdb */
+    /** CHICD photo: CHICD event (_87A1237). */
     research: {
-        src: '/images/placeholders/research.jpg',
-        alt: 'Two researchers working together in a laboratory',
+        src: '/images/photos/research.jpg',
+        alt: 'A speaker addressing participants at a CHICD event',
     },
-    /** photo-1665586510498-4d2e5d29e2f4 */
+    /** CHICD photo: SURL school visit (_87A9873). */
     education: {
-        src: '/images/placeholders/education.jpg',
-        alt: 'Students in uniform working at their desks in a classroom',
+        src: '/images/photos/education.jpg',
+        alt: 'Smiling pupils in their uniforms at their classroom desks',
     },
     /** photo-1509100194014-d49809396daa */
     agriculture: {
         src: '/images/placeholders/agriculture.jpg',
         alt: 'A smiling woman tending crops on a farm',
     },
-    /** photo-1617056239820-8ce90ba48193 */
+    /** CHICD photo: SURL school visit (_87A9853). */
     surl: {
-        src: '/images/placeholders/surl.jpg',
-        alt: 'Smiling schoolchildren in green and yellow uniforms',
+        src: '/images/photos/surl.jpg',
+        alt: 'A smiling schoolgirl in her uniform in her classroom',
     },
-    /** photo-1632215861513-130b66fe97f4 */
+    /** CHICD photo: SURL school visit (_87A2921). */
     surlReading: {
-        src: '/images/placeholders/surl-reading.jpg',
-        alt: 'A teacher reading with pupils in a classroom',
+        src: '/images/photos/surl-reading.jpg',
+        alt: 'A classroom full of pupils during a CHICD SURL visit',
     },
     /** photo-1655720359248-eeace8c709c5 */
     safeHousing: {
         src: '/images/placeholders/safe-housing.jpg',
         alt: 'Four hands holding one another in support',
     },
-    /** photo-1560220604-1985ebfe28b1 */
+    /** CHICD photo: SURL uniform handover (_87A2599). */
     volunteer: {
-        src: '/images/placeholders/volunteer.jpg',
-        alt: 'Volunteers in matching yellow shirts at a community event',
+        src: '/images/photos/volunteer.jpg',
+        alt: 'A CHICD team member handing a new school uniform to a pupil',
     },
-    /** photo-1665586510291-ae722d1d1f00 */
+    /** CHICD photo: partners event (_87A1338). */
     training: {
-        src: '/images/placeholders/training.jpg',
-        alt: 'Participants seated at desks during a training session',
+        src: '/images/photos/partners.jpg',
+        alt: 'CHICD staff and partners together at an event with The Adams Project Africa',
     },
     /** photo-1734255026082-82fdc81991f0 */
     livelihoods: {
@@ -245,21 +245,33 @@ export const mainNavigation: SiteNavGroup[] = [
  */
 export function mainNavigationWithProgrammes(
     addedProgrammes: ProgrammeNavLink[],
+    showTeamPage: boolean,
 ): SiteNavGroup[] {
-    return mainNavigation.map((group) =>
-        group.href === work.index.url()
-            ? {
-                  ...group,
-                  children: [
-                      ...(group.children ?? []),
-                      ...addedProgrammes.map((programme) => ({
-                          ...programme,
-                          description: programme.description ?? undefined,
-                      })),
-                  ],
-              }
-            : group,
-    );
+    return mainNavigation.map((group) => {
+        if (group.href === work.index.url()) {
+            return {
+                ...group,
+                children: [
+                    ...(group.children ?? []),
+                    ...addedProgrammes.map((programme) => ({
+                        ...programme,
+                        description: programme.description ?? undefined,
+                    })),
+                ],
+            };
+        }
+
+        if (group.href === about.index.url() && !showTeamPage) {
+            return {
+                ...group,
+                children: group.children?.filter(
+                    (link) => link.href !== about.leadership.url(),
+                ),
+            };
+        }
+
+        return group;
+    });
 }
 
 export const donateLink: SiteNavLink = { title: 'Donate', href: donate.url() };

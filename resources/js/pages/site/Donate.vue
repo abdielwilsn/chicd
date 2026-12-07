@@ -182,7 +182,7 @@ const impactAreas = [
                     <li
                         v-for="area in impactAreas"
                         :key="area.title"
-                        class="flex gap-4 border-t-[5px] bg-cream/60 p-5 sm:block sm:p-7"
+                        class="flex gap-4 border-t-[5px] bg-white p-5 sm:block sm:p-7"
                         :class="area.accent"
                     >
                         <component
@@ -205,7 +205,7 @@ const impactAreas = [
             </div>
         </section>
 
-        <section id="give" class="relative scroll-mt-28 bg-cream lg:py-24">
+        <section id="give" class="relative scroll-mt-28 bg-white lg:py-24">
             <img
                 :src="siteImages.surl.src"
                 alt=""
@@ -430,7 +430,7 @@ const impactAreas = [
 
                         <div
                             v-if="cancelled && !formError"
-                            class="border-l-4 border-sun-400 bg-cream p-4 text-[0.98rem] text-ink"
+                            class="border-l-4 border-sun-400 bg-white p-4 text-[0.98rem] text-ink"
                             role="status"
                         >
                             Your payment was cancelled and you have not been
@@ -439,7 +439,7 @@ const impactAreas = [
 
                         <div
                             v-if="formError"
-                            class="border-l-4 border-terracotta-600 bg-cream p-4 text-[0.98rem] text-ink"
+                            class="border-l-4 border-terracotta-600 bg-white p-4 text-[0.98rem] text-ink"
                             role="alert"
                         >
                             <span :key="formError">{{ formError }}</span>

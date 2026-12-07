@@ -81,9 +81,9 @@ const values = [
 
         <section class="py-20 sm:py-24">
             <div class="site-container grid gap-6 lg:grid-cols-2">
-                <article class="bg-brand-800 p-8 text-white sm:p-12">
+                <article class="border border-stone-200 bg-white p-8 text-brand-900 sm:p-12">
                     <h2
-                        class="font-display text-2xl font-extrabold tracking-[0.06em] text-sun-300 uppercase"
+                        class="font-display text-2xl font-extrabold tracking-[0.06em] text-brand-700 uppercase"
                     >
                         Our Vision
                     </h2>
@@ -114,7 +114,7 @@ const values = [
             </div>
         </section>
 
-        <section class="bg-cream py-20 sm:py-24">
+        <section class="bg-white py-20 sm:py-24">
             <div class="site-container">
                 <SectionIntro title="Our Values">
                     <p>

@@ -14,6 +14,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 class AttendanceRecordController extends Controller
@@ -24,6 +25,8 @@ class AttendanceRecordController extends Controller
      */
     public function updateOfficeAttendance(UpdateOfficeAttendanceRecordRequest $request, OfficeAttendance $officeAttendance): RedirectResponse
     {
+        Gate::authorize('access-staff-member', $officeAttendance->user);
+
         $officeAttendance->fill([
             'clocked_in_at' => $request->localTime('clocked_in_at'),
             'clocked_out_at' => $request->localTime('clocked_out_at'),
@@ -38,6 +41,8 @@ class AttendanceRecordController extends Controller
      */
     public function updateFieldActivity(UpdateFieldActivityRecordRequest $request, FieldActivity $fieldActivity): RedirectResponse
     {
+        Gate::authorize('access-staff-member', $fieldActivity->user);
+
         $fieldActivity->fill([
             'started_at' => $request->localTime('started_at'),
             'ended_at' => $request->localTime('ended_at'),

@@ -38,4 +38,15 @@ class PayrollRecordFactory extends Factory
             'approved_at' => now(),
         ]);
     }
+
+    /**
+     * Pay that has been approved and paid.
+     */
+    public function paid(int $monthlySalary = 15000000): static
+    {
+        return $this->approved($monthlySalary)->state(fn (array $attributes) => [
+            'status' => PayrollStatus::Paid,
+            'paid_at' => now(),
+        ]);
+    }
 }

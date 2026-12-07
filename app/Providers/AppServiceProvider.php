@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Enums\Permission;
 use App\Models\FieldActivity;
 use App\Models\OfficeAttendance;
 use App\Models\Timesheet;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Date;
@@ -52,7 +55,9 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Short, stable names for polymorphic records (correction requests and
-     * the audit trail), and the gate for the admin pages.
+     * the audit trail), and the gates for the admin pages: one per permission,
+     * and one for reaching a staff member's records, which reports staff
+     * outside the administrator's units as not found.
      */
     protected function configureStaffPortal(): void
     {
@@ -64,6 +69,22 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Gate::define('access-admin', fn (User $user): bool => $user->isAdmin() && $user->isActive());
+
+        foreach (Permission::cases() as $permission) {
+            Gate::define($permission->value, fn (User $user): bool => $user->isActive() && $user->hasPermission($permission));
+        }
+
+        Gate::define('change-website-content', fn (User $user, Model $content): Response => ! $content->isPublished() || $user->hasPermission(Permission::PublishWebsite)
+            ? Response::allow()
+            : Response::deny('This is live on the website. Only administrators who can publish may change or remove it.'));
+
+        Gate::define('access-staff-member', fn (User $user, User $member): Response => $user->canAccessStaffMember($member)
+            ? Response::allow()
+            : Response::denyAsNotFound());
+
+        Gate::define('review-timesheets-of', fn (User $user, User $member): Response => $user->isActive() && $user->canReviewTimesheetsOf($member)
+            ? Response::allow()
+            : Response::deny($member->is($user) ? 'Your own timesheet is reviewed by your reviewing officer.' : 'You do not review this staff member\'s timesheets.'));
     }
 
     /**

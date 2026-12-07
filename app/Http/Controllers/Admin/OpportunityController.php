@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\SaveOpportunityRequest;
 use App\Http\Resources\AdminOpportunityResource;
 use App\Models\Opportunity;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -70,6 +71,8 @@ class OpportunityController extends Controller
      */
     public function update(SaveOpportunityRequest $request, Opportunity $opportunity): RedirectResponse
     {
+        Gate::authorize('change-website-content', $opportunity);
+
         $this->save($request, $opportunity);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('":title" was saved.', ['title' => $opportunity->title])]);
@@ -82,6 +85,8 @@ class OpportunityController extends Controller
      */
     public function destroy(Opportunity $opportunity): RedirectResponse
     {
+        Gate::authorize('change-website-content', $opportunity);
+
         $opportunity->delete();
 
         if ($opportunity->attachment_path) {
@@ -109,7 +114,7 @@ class OpportunityController extends Controller
             'closes_on' => $request->filled('closes_on') ? $request->string('closes_on')->toString() : null,
             'application_url' => $request->filled('application_url') ? $request->string('application_url')->toString() : null,
         ]);
-        $opportunity->publishWhen($request->boolean('is_published'));
+        $opportunity->publishWhenPermitted($request->boolean('is_published'), $request->user());
 
         if ($attachment = $request->file('attachment')) {
             $replacedAttachment = $opportunity->attachment_path;

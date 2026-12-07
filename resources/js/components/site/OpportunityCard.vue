@@ -14,7 +14,7 @@ defineProps<Props>();
 <template>
     <Link
         :href="opportunity.url"
-        class="group flex h-full flex-col border-t-[5px] border-brand-600 bg-cream/60 p-6 transition-colors hover:bg-cream"
+        class="group flex h-full flex-col border-t-[5px] border-brand-600 bg-white p-6 transition-colors hover:bg-cream"
     >
         <p
             class="mb-2 font-display text-[0.9rem] font-bold tracking-[0.12em] text-brand-700 uppercase"

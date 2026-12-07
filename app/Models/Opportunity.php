@@ -68,6 +68,31 @@ class Opportunity extends Model
     }
 
     /**
+     * Where the application link leads, named for applicants: a known form
+     * service such as "Google Forms", otherwise the website's address.
+     */
+    public function applicationPlatform(): ?string
+    {
+        $host = $this->application_url ? parse_url($this->application_url, PHP_URL_HOST) : null;
+
+        if (! is_string($host) || $host === '') {
+            return null;
+        }
+
+        $host = strtolower(preg_replace('/^www\./i', '', $host));
+        $path = (string) parse_url($this->application_url, PHP_URL_PATH);
+
+        return match (true) {
+            $host === 'forms.gle', $host === 'docs.google.com' && str_starts_with($path, '/forms') => 'Google Forms',
+            in_array($host, ['forms.office.com', 'forms.microsoft.com', 'forms.cloud.microsoft'], true) => 'Microsoft Forms',
+            $host === 'form.typeform.com' || str_ends_with($host, '.typeform.com') => 'Typeform',
+            $host === 'form.jotform.com' || str_ends_with($host, 'jotform.com') => 'Jotform',
+            str_ends_with($host, 'surveymonkey.com') => 'SurveyMonkey',
+            default => $host,
+        };
+    }
+
+    /**
      * Opportunities still accepting applications.
      *
      * @param  Builder<self>  $query

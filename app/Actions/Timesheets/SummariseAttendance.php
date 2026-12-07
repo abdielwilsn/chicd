@@ -2,9 +2,11 @@
 
 namespace App\Actions\Timesheets;
 
+use App\Enums\RequestCategory;
 use App\Models\LeaveRequest;
 use App\Models\PublicHoliday;
 use App\Models\User;
+use App\Models\WorkScheduleException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -13,19 +15,23 @@ use Illuminate\Support\Collection;
  * their timesheet, their approved leave and the public holidays.
  *
  * The rules (config/chicd.php, working_hours):
- * - Working days are the configured weekdays, except public holidays, from
- *   the day the account was created until the day it was deactivated.
- * - A working day covered by approved leave is a leave day, whatever else
- *   was recorded on it.
- * - Starting work (the first clock-in or field activity) after the start
- *   time plus the grace period is late.
+ * - Working days are the days the staff member's own hours (or else the
+ *   organisation's) say they work, changed by any exception for a single
+ *   day, except public holidays, from the day the account was created until
+ *   the day it was deactivated.
+ * - A working day covered by approved leave or absence is a leave day,
+ *   whatever else was recorded on it.
+ * - Approved permission (for example, to come in late) excuses lateness on
+ *   its day.
+ * - Starting work (the first clock-in or field activity) after that day's
+ *   scheduled start plus the grace period is late.
  * - A past working day with no record and no leave is an absence. Today only
  *   counts once it is over.
  *
  * @phpstan-import-type MonthlyTimesheet from BuildMonthlyTimesheet
  *
  * @phpstan-type AttendanceDay array{date: string, label: string}
- * @phpstan-type LateDay array{date: string, label: string, startedAt: string}
+ * @phpstan-type LateDay array{date: string, label: string, startedAt: string, scheduledStart: string}
  * @phpstan-type LeaveDay array{date: string, label: string, type: string}
  * @phpstan-type HolidayDay array{date: string, label: string, name: string}
  * @phpstan-type AttendanceSummary array{workingDays: int, lateDays: list<LateDay>, absentDays: list<AttendanceDay>, leaveDays: list<LeaveDay>, holidays: list<HolidayDay>}
@@ -33,8 +39,8 @@ use Illuminate\Support\Collection;
 class SummariseAttendance
 {
     /**
-     * Summarise one staff member's month, loading their leave and the
-     * holidays.
+     * Summarise one staff member's month, loading their leave, their schedule
+     * exceptions and the holidays.
      *
      * @param  MonthlyTimesheet  $timesheet
      * @return AttendanceSummary
@@ -47,22 +53,24 @@ class SummariseAttendance
             $timesheet,
             $user->leaveRequests()->approved()->overlapping($month, $month->endOfMonth())->get(),
             self::holidaysIn($month),
+            self::scheduleExceptionsIn($month, $user),
         );
     }
 
     /**
-     * Summarise a month from leave and holidays already loaded.
+     * Summarise a month from leave, holidays and schedule exceptions already
+     * loaded.
      *
      * @param  MonthlyTimesheet  $timesheet
      * @param  Collection<int, LeaveRequest>  $approvedLeave  The staff member's approved leave
      * @param  Collection<string, PublicHoliday>  $holidays  Keyed by date (Y-m-d)
+     * @param  Collection<string, WorkScheduleException>  $scheduleExceptions  The staff member's, keyed by date (Y-m-d)
      * @return AttendanceSummary
      */
-    public function fromRecords(User $user, CarbonImmutable $month, array $timesheet, Collection $approvedLeave, Collection $holidays): array
+    public function fromRecords(User $user, CarbonImmutable $month, array $timesheet, Collection $approvedLeave, Collection $holidays, Collection $scheduleExceptions): array
     {
         $timezone = config('chicd.timezone');
-        $workingWeekdays = config('chicd.working_hours.days');
-        [$startHour, $startMinute] = array_map(intval(...), explode(':', config('chicd.working_hours.start')));
+        $weeklySchedule = $user->weeklySchedule();
         $graceMinutes = (int) config('chicd.working_hours.grace_minutes');
         $today = now($timezone)->toDateString();
 
@@ -70,14 +78,16 @@ class SummariseAttendance
         $lastDay = min($month->endOfMonth()->toDateString(), $user->deactivated_at?->setTimezone($timezone)->toDateString() ?? $month->endOfMonth()->toDateString());
 
         $startedAtByDate = $this->firstStartByDate($timesheet);
-        $leaveByDate = $this->leaveTypeByDate($approvedLeave);
+        $leaveByDate = $this->leaveTypeByDate($approvedLeave->where('category', '!==', RequestCategory::Permission));
+        $permittedDates = $this->datesCovered($approvedLeave->where('category', RequestCategory::Permission));
 
         $summary = ['workingDays' => 0, 'lateDays' => [], 'absentDays' => [], 'leaveDays' => [], 'holidays' => []];
 
         for ($day = $month; $day->lessThanOrEqualTo($month->endOfMonth()); $day = $day->addDay()) {
             $date = $day->toDateString();
+            $hours = $this->hoursOn($date, $weeklySchedule[$day->dayOfWeekIso], $scheduleExceptions);
 
-            if ($date < $firstDay || $date > $lastDay || ! in_array($day->dayOfWeekIso, $workingWeekdays, true)) {
+            if ($date < $firstDay || $date > $lastDay || $hours === null) {
                 continue;
             }
 
@@ -94,8 +104,8 @@ class SummariseAttendance
             if (isset($leaveByDate[$date])) {
                 $summary['leaveDays'][] = ['date' => $date, 'label' => $label, 'type' => $leaveByDate[$date]];
             } elseif (isset($startedAtByDate[$date])) {
-                if ($startedAtByDate[$date]->greaterThan($day->setTime($startHour, $startMinute)->addMinutes($graceMinutes))) {
-                    $summary['lateDays'][] = ['date' => $date, 'label' => $label, 'startedAt' => $startedAtByDate[$date]->format('H:i')];
+                if (! isset($permittedDates[$date]) && $startedAtByDate[$date]->greaterThan($day->setTimeFromTimeString($hours['start'])->addMinutes($graceMinutes))) {
+                    $summary['lateDays'][] = ['date' => $date, 'label' => $label, 'startedAt' => $startedAtByDate[$date]->format('H:i'), 'scheduledStart' => $hours['start']];
                 }
             } elseif ($date < $today) {
                 $summary['absentDays'][] = ['date' => $date, 'label' => $label];
@@ -106,13 +116,56 @@ class SummariseAttendance
     }
 
     /**
-     * The lateness rule in words, such as "08:00 (with 15 minutes' grace)".
+     * The lateness rule for a staff member in words, such as "08:00 (with 15
+     * minutes' grace)", or "the scheduled start time (...)" when their start
+     * time varies from day to day.
      */
-    public static function lateAfterLabel(): string
+    public static function lateAfterLabel(User $user): string
     {
         $graceMinutes = (int) config('chicd.working_hours.grace_minutes');
+        $startTimes = collect($user->weeklySchedule())->filter()->pluck('start')->unique();
 
-        return config('chicd.working_hours.start').($graceMinutes > 0 ? " (with {$graceMinutes} minutes' grace)" : '');
+        return ($startTimes->count() === 1 ? $startTimes->first() : 'the scheduled start time')
+            .($graceMinutes > 0 ? " (with {$graceMinutes} minutes' grace)" : '');
+    }
+
+    /**
+     * Schedule exceptions in a month, for one staff member or everyone,
+     * keyed by date for one staff member, or grouped by staff member and then
+     * keyed by date for everyone.
+     *
+     * @return ($user is null ? Collection<int, Collection<string, WorkScheduleException>> : Collection<string, WorkScheduleException>)
+     */
+    public static function scheduleExceptionsIn(CarbonImmutable $month, ?User $user = null): Collection
+    {
+        $exceptions = WorkScheduleException::query()
+            ->when($user, fn ($query) => $query->whereBelongsTo($user))
+            ->whereDate('date', '>=', $month->toDateString())
+            ->whereDate('date', '<=', $month->endOfMonth()->toDateString())
+            ->get();
+
+        $byDate = fn (Collection $exceptions): Collection => $exceptions->keyBy(fn (WorkScheduleException $exception): string => $exception->date->toDateString());
+
+        return $user ? $byDate($exceptions) : $exceptions->groupBy('user_id')->map($byDate);
+    }
+
+    /**
+     * The hours worked on a date: the day's exception if there is one, or
+     * else the weekly hours for that day. Null when the day is not worked.
+     *
+     * @param  array{start: string, end: string}|null  $weeklyHours
+     * @param  Collection<string, WorkScheduleException>  $scheduleExceptions
+     * @return array{start: string, end: string}|null
+     */
+    private function hoursOn(string $date, ?array $weeklyHours, Collection $scheduleExceptions): ?array
+    {
+        $exception = $scheduleExceptions->get($date);
+
+        if ($exception === null) {
+            return $weeklyHours;
+        }
+
+        return $exception->isWorkingDay() ? ['start' => $exception->starts_at, 'end' => $exception->ends_at] : null;
     }
 
     /**
@@ -156,7 +209,27 @@ class SummariseAttendance
     }
 
     /**
-     * The leave type label for each date covered by approved leave.
+     * The dates covered by approved requests.
+     *
+     * @param  Collection<int, LeaveRequest>  $requests
+     * @return array<string, true>
+     */
+    private function datesCovered(Collection $requests): array
+    {
+        $dates = [];
+
+        foreach ($requests as $request) {
+            for ($day = $request->starts_on; $day->lessThanOrEqualTo($request->ends_on); $day = $day->addDay()) {
+                $dates[$day->toDateString()] = true;
+            }
+        }
+
+        return $dates;
+    }
+
+    /**
+     * The leave type label for each date covered by approved leave or
+     * absence.
      *
      * @param  Collection<int, LeaveRequest>  $approvedLeave
      * @return array<string, string>
@@ -167,7 +240,7 @@ class SummariseAttendance
 
         foreach ($approvedLeave as $leave) {
             for ($day = $leave->starts_on; $day->lessThanOrEqualTo($leave->ends_on); $day = $day->addDay()) {
-                $types[$day->toDateString()] = $leave->type->label();
+                $types[$day->toDateString()] = $leave->typeLabel();
             }
         }
 

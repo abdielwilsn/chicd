@@ -2,6 +2,7 @@
 
 namespace App\Actions\Timesheets;
 
+use App\Enums\TimesheetStatus;
 use App\Models\FieldActivity;
 use App\Models\OfficeAttendance;
 use App\Models\Timesheet;
@@ -48,10 +49,9 @@ class DownloadTimesheets
             'sheets' => array_map(fn (array $sheet): array => [
                 'name' => $sheet['user']->name,
                 'email' => $sheet['user']->email,
-                'approval' => $sheet['review']?->isApproved()
-                    ? sprintf('Approved by %s on %s', $sheet['review']->approver->name ?? 'an admin', $sheet['review']->approved_at?->setTimezone($timezone)->format('j F Y'))
-                    : 'Not yet approved',
-                'isApproved' => (bool) $sheet['review']?->isApproved(),
+                'approval' => $this->approval($sheet['review']),
+                'status' => $this->statusLabel($sheet['review']),
+                'isApproved' => (bool) $sheet['review']?->isLocked(),
                 'totals' => $sheet['timesheet']['totals'],
                 'lines' => $this->lines($sheet['timesheet']),
             ], $sheets),
@@ -75,7 +75,7 @@ class DownloadTimesheets
             fputcsv($output, ['Staff', 'Email', 'Timesheet status', 'Date', 'Type', 'Office or programme', 'Activity', 'Location', 'Start', 'End', 'Minutes', 'Hours', 'Flag'], escape: '');
 
             foreach ($sheets as $sheet) {
-                $status = $sheet['review']?->isApproved() ? 'Approved' : 'Not yet approved';
+                $status = $this->statusLabel($sheet['review']);
 
                 foreach ($this->lines($sheet['timesheet']) as $line) {
                     fputcsv($output, [
@@ -98,6 +98,35 @@ class DownloadTimesheets
 
             fclose($output);
         }, $filename.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * The timesheet's status, which is Pending review when it has no row yet.
+     */
+    private function statusLabel(?Timesheet $review): string
+    {
+        return ($review->status ?? TimesheetStatus::Pending)->label();
+    }
+
+    /**
+     * Who approved the timesheet and when, and how far it has gone since.
+     */
+    private function approval(?Timesheet $review): string
+    {
+        if (! $review?->isLocked()) {
+            return $this->statusLabel($review).': not yet approved';
+        }
+
+        $timezone = config('chicd.timezone');
+        $approval = sprintf('Approved by %s on %s', $review->approver->name ?? 'an admin', $review->approved_at?->setTimezone($timezone)->format('j F Y'));
+
+        if ($review->isFinalised()) {
+            $approval .= sprintf('; finalised by %s on %s', $review->finaliser->name ?? 'an admin', $review->finalised_at?->setTimezone($timezone)->format('j F Y'));
+        } elseif ($review->status === TimesheetStatus::Submitted) {
+            $approval .= sprintf('; submitted on %s', $review->submitted_at?->setTimezone($timezone)->format('j F Y'));
+        }
+
+        return $approval;
     }
 
     /**

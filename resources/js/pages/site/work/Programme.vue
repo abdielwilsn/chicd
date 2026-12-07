@@ -2,15 +2,18 @@
 import { Head } from '@inertiajs/vue3';
 import CallToAction from '@/components/site/CallToAction.vue';
 import PageHeader from '@/components/site/PageHeader.vue';
+import ProgrammePhotos from '@/components/site/ProgrammePhotos.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import SitePhoto from '@/components/site/SitePhoto.vue';
 import { donate } from '@/routes';
 import getInvolved from '@/routes/get-involved';
 import work from '@/routes/work';
-import type { AddedProgramme } from '@/types';
+import type { AddedProgramme, MediaItem } from '@/types';
 
 defineProps<{
     programme: AddedProgramme;
+    /** Photographs and videos shown under the programme. */
+    photos: MediaItem[];
 }>();
 </script>
 
@@ -65,6 +68,8 @@ defineProps<{
             </div>
         </section>
 
+        <ProgrammePhotos :photos="photos" />
+
         <CallToAction
             eyebrow="Get Involved"
             :title="`Support ${programme.name}`"
@@ -79,7 +84,7 @@ defineProps<{
                 </SiteButton>
                 <SiteButton
                     :href="getInvolved.partnerships.url()"
-                    variant="ghostLight"
+                    variant="outline"
                 >
                     Partner With Us
                 </SiteButton>

@@ -7,7 +7,11 @@ export type SiteProps = {
         phone: string | null;
         address: string | null;
     };
-    social: Partial<Record<'facebook' | 'instagram' | 'linkedin', string>>;
+    social: Partial<
+        Record<'facebook' | 'instagram' | 'tiktok' | 'linkedin', string>
+    >;
+    /** Whether the Leadership & Team page is shown to visitors. */
+    showTeamPage: boolean;
     /** Published added programmes, as links for the Our Work menu. */
     programmes: ProgrammeNavLink[];
 };
@@ -74,6 +78,9 @@ export type AdminProgramme = AddedProgramme & {
     sort_order: number;
     is_published: boolean;
     published_on: string | null;
+    photo_count: number | null;
+    /** The "Show under" value for its photographs. */
+    under: string;
 };
 
 export type TeamMember = {
@@ -110,6 +117,8 @@ export type Opportunity = {
     closes_on: string | null;
     is_closed: boolean;
     application_url: string | null;
+    /** Where the application link leads, e.g. "Google Forms". */
+    application_platform: string | null;
     attachment_url: string | null;
     attachment_size: string | null;
     url: string;
@@ -158,15 +167,29 @@ export type MediaItem = {
     alt: string;
     url: string;
     poster_url: string | null;
+    /** The programme it is shown under, if that programme is public. */
+    shown_under: string | null;
+    shown_under_label: string | null;
 };
 
 export type AdminMediaItem = MediaItem & {
     type_label: string;
     alt_text: string | null;
     file_size: string | null;
+    /** The "Show under" value: '' for the Media Gallery only. */
+    show_under: string;
+    show_under_name: string | null;
+    show_in_gallery: boolean;
+    is_cover: boolean;
     show_in_hero: boolean;
     sort_order: number;
+    is_published: boolean;
 };
+
+/** Main photographs chosen for the flagship programme pages, by programme. */
+export type FlagshipCovers = Partial<
+    Record<'surl' | 'safe-housing', { src: string; alt: string }>
+>;
 
 export type Pagination = {
     currentPage: number;
@@ -201,4 +224,29 @@ export type AdminDonation = {
     status_label: string;
     paid_on: string | null;
     started_on: string | null;
+};
+
+/** A figure in the home page's "at a glance" strip. */
+export type OrganisationStatistic = {
+    id: number;
+    value: string;
+    unit: string | null;
+    label: string;
+};
+
+/** A figure as the admin page shows it, with how it is set. */
+export type AdminOrganisationStatistic = OrganisationStatistic & {
+    /** The figure entered, for figures not counted automatically. */
+    entered_value: string | null;
+    source: string | null;
+    source_label: string | null;
+    sort_order: number;
+    is_visible: boolean;
+};
+
+/** Website records a figure can be counted from, with the current count. */
+export type StatisticSourceOption = {
+    value: string;
+    label: string;
+    count: number;
 };

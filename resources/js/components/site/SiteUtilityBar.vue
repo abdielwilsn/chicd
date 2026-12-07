@@ -1,45 +1,24 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
-import { Mail, MapPin } from '@lucide/vue';
+import { Link } from '@inertiajs/vue3';
 import LanguagePicker from '@/components/site/LanguagePicker.vue';
 import SocialLinks from '@/components/site/SocialLinks.vue';
 import { login } from '@/routes';
 import policies from '@/routes/policies';
-
-const contact = usePage().props.site.contact;
 </script>
 
 <template>
-    <div class="hidden bg-brand-950 text-[0.85rem] text-brand-100 md:block">
-        <div
-            class="site-container flex h-10 items-center justify-between gap-6"
-        >
-            <ul class="flex items-center gap-6">
-                <li v-if="contact.address" class="flex items-center gap-2">
-                    <MapPin class="size-3.5 text-sun-400" />
-                    {{ contact.address }}
-                </li>
-                <li v-if="contact.email">
-                    <a
-                        :href="`mailto:${contact.email}`"
-                        class="flex items-center gap-2 hover:text-white"
-                    >
-                        <Mail class="size-3.5 text-sun-400" />
-                        {{ contact.email }}
-                    </a>
-                </li>
-            </ul>
+    <div class="hidden border-b border-stone-200 bg-white text-[0.85rem] text-stone-600 md:block">
+        <div class="site-container flex h-10 items-center justify-end gap-6">
             <div class="flex items-center gap-5">
-                <LanguagePicker inverted />
-                <Link :href="policies.feedback()" class="hover:text-white"
+                <LanguagePicker />
+                <Link :href="policies.feedback()" class="hover:text-brand-700"
                     >Report a concern</Link
                 >
-                <Link :href="login()" class="hover:text-white"
+                <Link :href="login()" class="hover:text-brand-700"
                     >Staff portal</Link
                 >
                 <SocialLinks
-                    inverted
-                    class="[&_a]:size-7 [&_a]:bg-transparent [&_svg]:size-4"
+                    class="[&_a]:size-7 [&_a]:bg-transparent [&_a]:text-brand-900 [&_a:hover]:bg-brand-50 [&_svg]:size-4"
                 />
             </div>
         </div>

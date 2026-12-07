@@ -22,11 +22,20 @@ import about from '@/routes/about';
 import getInvolved from '@/routes/get-involved';
 import resources from '@/routes/resources';
 import work from '@/routes/work';
-import type { AddedProgramme, MediaItem } from '@/types';
+import type {
+    AddedProgramme,
+    FlagshipCovers,
+    MediaItem,
+    OrganisationStatistic,
+} from '@/types';
 
 const props = defineProps<{
     /** Gallery items chosen to show in the hero. */
     heroMedia: MediaItem[];
+    /** The "at a glance" figures, edited by admins. */
+    statistics: OrganisationStatistic[];
+    /** Main photographs chosen for the flagship programmes. */
+    flagshipCovers: FlagshipCovers;
     /** Programmes added after the flagship ones. */
     programmes: AddedProgramme[];
 }>();
@@ -35,34 +44,6 @@ const page = usePage();
 const hasSocialLinks = computed(
     () => Object.keys(page.props.site.social).length > 0,
 );
-
-const programmeCount = computed(() => 2 + props.programmes.length);
-
-const atAGlance = computed(() => [
-    {
-        value: '7',
-        unit: 'years',
-        label: 'Around seven years of community public health service before CHICD was registered',
-    },
-    {
-        value: '2',
-        unit: 'states',
-        label: 'Akwa Ibom and Ekiti, where our founding experience was shaped',
-    },
-    {
-        value: '5',
-        unit: 'areas',
-        label: 'Interconnected thematic areas across health and development',
-    },
-    {
-        value: String(programmeCount.value),
-        unit: 'programmes',
-        label:
-            programmeCount.value === 2
-                ? 'Show Up Ready to Learn (SURL) and the Safe Housing Programme'
-                : 'Including Show Up Ready to Learn (SURL) and the Safe Housing Programme',
-    },
-]);
 
 const approachSteps = [
     'Identify needs',
@@ -93,7 +74,13 @@ const partnerTypes = [
     'Development partners',
 ];
 
-const [surl, safeHousing] = flagshipProgrammes;
+/** The flagship programmes, with any main photograph chosen in the gallery. */
+const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({
+    ...programme,
+    image:
+        props.flagshipCovers[programme.slug as keyof FlagshipCovers] ??
+        programme.image,
+}));
 </script>
 
 <template>
@@ -115,7 +102,7 @@ const [surl, safeHousing] = flagshipProgrammes;
         />
         <section
             v-else
-            class="bg-brand-900 lg:grid lg:min-h-[42rem] lg:grid-cols-12"
+            class="border-b border-stone-200 bg-white lg:grid lg:min-h-[42rem] lg:grid-cols-12"
         >
             <div
                 class="relative min-h-[19rem] sm:min-h-[26rem] lg:order-2 lg:col-span-7"
@@ -123,7 +110,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                 <HeroMedia :items="heroMedia" :fallback="siteImages.hero" />
             </div>
             <div
-                class="relative flex items-center border-t-[6px] border-sun-400 px-5 py-12 text-white sm:px-10 sm:py-16 lg:col-span-5 lg:border-t-0 lg:py-20 lg:pr-12 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))]"
+                class="relative flex items-center border-t-[6px] border-sun-400 px-5 py-12 text-brand-900 sm:px-10 sm:py-16 lg:col-span-5 lg:border-t-0 lg:py-20 lg:pr-12 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))]"
             >
                 <div
                     class="absolute inset-y-0 right-0 hidden w-1.5 bg-sun-400 lg:block"
@@ -131,7 +118,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                 />
                 <div>
                     <p
-                        class="font-display text-[1rem] font-bold tracking-[0.14em] text-sun-300 uppercase"
+                        class="font-display text-[1rem] font-bold tracking-[0.14em] text-brand-700 uppercase"
                     >
                         Centre for Health Innovation and Community Development
                     </p>
@@ -145,7 +132,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                         Creating Opportunities.
                     </h1>
                     <div
-                        class="mt-7 space-y-3 text-[1.0625rem] leading-relaxed text-brand-100"
+                        class="mt-7 space-y-3 text-[1.0625rem] leading-relaxed text-stone-700"
                     >
                         <p>
                             At the Centre for Health Innovation and Community
@@ -171,7 +158,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                         </SiteButton>
                         <!-- <SiteButton
                             :href="donate.url()"
-                            variant="ghostLight"
+                            variant="outline"
                             size="lg"
                         >
                             Support CHICD
@@ -182,15 +169,18 @@ const [surl, safeHousing] = flagshipProgrammes;
         </section>
 
         <!-- At a glance -->
-        <section class="border-b border-stone-200 bg-white">
+        <section
+            v-if="statistics.length"
+            class="border-b border-stone-200 bg-white"
+        >
             <div class="site-container py-12 sm:py-14">
                 <h2 class="site-label">CHICD at a glance</h2>
                 <ul
                     class="mt-8 grid grid-cols-2 gap-y-10 lg:grid-cols-4 lg:divide-x lg:divide-stone-200"
                 >
                     <li
-                        v-for="(fact, index) in atAGlance"
-                        :key="fact.label"
+                        v-for="(fact, index) in statistics"
+                        :key="fact.id"
                         class="pr-6"
                         :class="{ 'lg:pl-8': index > 0 }"
                     >
@@ -200,6 +190,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                                 >{{ fact.value }}</span
                             >
                             <span
+                                v-if="fact.unit"
                                 class="font-display text-lg font-bold tracking-[0.06em] text-sun-600 uppercase sm:text-xl"
                                 >{{ fact.unit }}</span
                             >
@@ -215,7 +206,7 @@ const [surl, safeHousing] = flagshipProgrammes;
         </section>
 
         <!-- 2. Welcome -->
-        <section class="bg-cream py-20 sm:py-24">
+        <section class="bg-white py-20 sm:py-24">
             <div class="site-container grid gap-14 lg:grid-cols-12 lg:gap-16">
                 <div class="lg:col-span-7">
                     <SectionIntro
@@ -357,12 +348,12 @@ const [surl, safeHousing] = flagshipProgrammes;
                         reverse
                     >
                         <p
-                            class="font-display text-[1rem] font-bold tracking-[0.12em] text-sun-300 uppercase"
+                            class="font-display text-[1rem] font-bold tracking-[0.12em] text-sun-700 uppercase"
                         >
                             {{ safeHousing.tagline }}
                         </p>
                         <h3
-                            class="mt-3 font-heading text-[1.6rem] leading-tight font-bold text-white sm:text-[2.2rem]"
+                            class="mt-3 font-heading text-[1.6rem] leading-tight font-bold text-ink sm:text-[2.2rem]"
                         >
                             {{ safeHousing.name }}
                         </h3>
@@ -376,7 +367,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                         </div>
                         <SiteButton
                             :href="safeHousing.href"
-                            variant="linkLight"
+                            variant="link"
                             class="mt-7 self-start"
                         >
                             {{ safeHousing.cta }}
@@ -400,7 +391,7 @@ const [surl, safeHousing] = flagshipProgrammes;
         </section>
 
         <!-- 5. Research, Innovation and Knowledge -->
-        <section class="bg-cream py-20 sm:py-24">
+        <section class="bg-white py-20 sm:py-24">
             <div
                 class="site-container grid items-center gap-14 lg:grid-cols-12 lg:gap-16"
             >
@@ -460,12 +451,11 @@ const [surl, safeHousing] = flagshipProgrammes;
         </section>
 
         <!-- 6. Our Approach -->
-        <section class="bg-brand-900 py-20 text-white sm:py-24">
+        <section class="border-y border-stone-200 bg-white py-20 text-brand-900 sm:py-24">
             <div class="site-container">
                 <SectionIntro
                     eyebrow="Our Approach"
                     title="Understanding Communities. Developing Appropriate Solutions."
-                    inverted
                 >
                     <p>
                         We believe meaningful development begins with
@@ -474,15 +464,15 @@ const [surl, safeHousing] = flagshipProgrammes;
                     </p>
                 </SectionIntro>
                 <ol
-                    class="mt-10 grid gap-px bg-white/15 sm:mt-14 sm:grid-cols-2 lg:grid-cols-5"
+                    class="mt-10 grid gap-px bg-stone-200 sm:mt-14 sm:grid-cols-2 lg:grid-cols-5"
                 >
                     <li
                         v-for="(step, index) in approachSteps"
                         :key="step"
-                        class="flex items-center gap-5 bg-brand-900 py-4 pr-6 sm:block sm:py-6 sm:pl-6 lg:first:pl-0"
+                        class="flex items-center gap-5 bg-white py-4 pr-6 sm:block sm:py-6 sm:pl-6 lg:first:pl-0"
                     >
                         <span
-                            class="w-11 shrink-0 font-display text-4xl leading-none font-extrabold text-sun-400 sm:w-auto sm:text-5xl"
+                            class="w-11 shrink-0 font-display text-4xl leading-none font-extrabold text-sun-500 sm:w-auto sm:text-5xl"
                             >0{{ index + 1 }}</span
                         >
                         <p
@@ -493,7 +483,7 @@ const [surl, safeHousing] = flagshipProgrammes;
                     </li>
                 </ol>
                 <div
-                    class="mt-12 grid gap-6 leading-[1.7] text-brand-100 lg:grid-cols-2 lg:gap-12"
+                    class="mt-12 grid gap-6 leading-[1.7] text-stone-700 lg:grid-cols-2 lg:gap-12"
                 >
                     <p>
                         Our approach brings together research, community
@@ -639,20 +629,20 @@ const [surl, safeHousing] = flagshipProgrammes;
                             Get Involved
                         </SiteButton>
                     </div>
-                    <div class="flex flex-col bg-brand-700 p-8 text-white">
+                    <div class="flex flex-col bg-white p-8 text-ink">
                         <h3
-                            class="font-display text-[2rem] leading-none font-extrabold uppercase"
+                            class="font-display text-[2rem] leading-none font-extrabold text-brand-800 uppercase"
                         >
                             Partner
                         </h3>
-                        <p class="mt-4 flex-1 leading-relaxed text-brand-100">
+                        <p class="mt-4 flex-1 leading-relaxed text-stone-700">
                             Collaborate with us on research, community
                             interventions, innovation, capacity development and
                             initiatives that improve lives.
                         </p>
                         <SiteButton
                             :href="getInvolved.partnerships.url()"
-                            variant="light"
+                            variant="primary"
                             class="mt-7 self-start"
                         >
                             Partner With Us

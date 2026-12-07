@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { FolderPlus, LayoutGrid } from '@lucide/vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { FolderPlus, Images, LayoutGrid } from '@lucide/vue';
 import AdminRowActions from '@/components/admin/AdminRowActions.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import PortalEmptyState from '@/components/staff/PortalEmptyState.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
 import StatusBadge from '@/components/staff/StatusBadge.vue';
+import { index as gallery } from '@/routes/admin/gallery';
 import { create, destroy, edit, index } from '@/routes/admin/programmes';
 import type { AdminProgramme } from '@/types';
 
@@ -17,7 +18,10 @@ defineOptions({
 
 defineProps<{
     programmes: AdminProgramme[];
+    flagshipProgrammes: { name: string; under: string; photo_count: number }[];
 }>();
+
+const photosHref = (under: string): string => gallery.url({ query: { under } });
 </script>
 
 <template>
@@ -38,7 +42,40 @@ defineProps<{
             </template>
         </PortalPageHeader>
 
-        <div class="portal-container py-8 sm:py-10">
+        <div class="portal-container space-y-8 py-8 sm:py-10">
+            <section class="space-y-3">
+                <h2 class="font-heading text-xl font-bold">
+                    Flagship programmes
+                </h2>
+                <p class="text-muted-foreground">
+                    Their pages are designed for CHICD. Their photographs, and
+                    the main photograph at the top of each page, are managed in
+                    the Media gallery.
+                </p>
+                <ul class="flex flex-wrap gap-3">
+                    <li
+                        v-for="flagship in flagshipProgrammes"
+                        :key="flagship.under"
+                    >
+                        <Link
+                            :href="photosHref(flagship.under)"
+                            class="inline-flex items-center gap-2 border border-border bg-card px-4 py-3 font-semibold hover:bg-secondary"
+                        >
+                            <Images class="size-4 text-brand-600" />
+                            {{ flagship.name }}
+                            <span class="text-muted-foreground"
+                                >({{ flagship.photo_count }}
+                                {{
+                                    flagship.photo_count === 1
+                                        ? 'photo'
+                                        : 'photos'
+                                }})</span
+                            >
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
             <div
                 v-if="programmes.length"
                 class="overflow-x-auto border-y border-border bg-card"
@@ -49,6 +86,7 @@ defineProps<{
                     >
                         <tr>
                             <th class="px-4 py-3">Programme</th>
+                            <th class="px-4 py-3">Photographs</th>
                             <th class="px-4 py-3">Order</th>
                             <th class="px-4 py-3">Status</th>
                             <th class="px-4 py-3">
@@ -87,6 +125,14 @@ defineProps<{
                                     </div>
                                 </div>
                             </td>
+                            <td class="px-4 py-3">
+                                <Link
+                                    :href="photosHref(programme.under)"
+                                    class="font-semibold text-brand-700 hover:underline dark:text-brand-200"
+                                    >{{ programme.photo_count ?? 0 }} ·
+                                    Manage</Link
+                                >
+                            </td>
                             <td class="px-4 py-3 tabular-nums">
                                 {{ programme.sort_order }}
                             </td>
@@ -108,7 +154,10 @@ defineProps<{
                                 <AdminRowActions
                                     :edit-href="edit.url(programme.id)"
                                     :destroy-url="destroy.url(programme.id)"
-                                    :confirm-message="`Remove &quot;${programme.name}&quot; from the website? Its page and photograph will be deleted.`"
+                                    content-type="programmes"
+                                    :content-id="programme.id"
+                                    :is-published="programme.is_published"
+                                    :confirm-message="`Remove &quot;${programme.name}&quot; from the website? Its page and main photograph will be deleted; its other photographs move to the Media Gallery.`"
                                 />
                             </td>
                         </tr>

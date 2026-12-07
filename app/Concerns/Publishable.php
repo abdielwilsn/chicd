@@ -2,6 +2,8 @@
 
 namespace App\Concerns;
 
+use App\Enums\Permission;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -41,5 +43,17 @@ trait Publishable
             $this->isPublished() => $this->published_at,
             default => now(),
         };
+    }
+
+    /**
+     * Apply an editor's publish choice. Editors who may not publish leave the
+     * record as it is: new content stays a draft until someone who may
+     * publish it does.
+     */
+    public function publishWhenPermitted(bool $shouldPublish, User $editor): void
+    {
+        if ($editor->hasPermission(Permission::PublishWebsite)) {
+            $this->publishWhen($shouldPublish);
+        }
     }
 }

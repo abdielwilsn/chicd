@@ -7,6 +7,7 @@ use App\Models\LeaveRequest;
 use App\Models\OfficeAttendance;
 use App\Models\PublicHoliday;
 use App\Models\User;
+use App\Models\WorkScheduleException;
 use Carbon\CarbonImmutable;
 
 /**
@@ -23,7 +24,7 @@ function summariseNovember(User $user): array
 }
 
 beforeEach(function () {
-    config(['chicd.working_hours' => ['days' => [1, 2, 3, 4, 5], 'start' => '08:00', 'grace_minutes' => 15]]);
+    config(['chicd.working_hours' => ['days' => [1, 2, 3, 4, 5], 'start' => '08:00', 'end' => '17:00', 'grace_minutes' => 15]]);
     $this->travelTo('2026-12-05 10:00:00');
     $this->staff = User::factory()->create(['created_at' => '2026-10-01 09:00:00']);
 });
@@ -36,8 +37,8 @@ test('starting after the start time plus the grace period is late, within it is 
     $summary = summariseNovember($this->staff);
 
     expect($summary['lateDays'])->toBe([
-        ['date' => '2026-11-03', 'label' => 'Tuesday 3 November', 'startedAt' => '08:16'],
-        ['date' => '2026-11-04', 'label' => 'Wednesday 4 November', 'startedAt' => '10:30'],
+        ['date' => '2026-11-03', 'label' => 'Tuesday 3 November', 'startedAt' => '08:16', 'scheduledStart' => '08:00'],
+        ['date' => '2026-11-04', 'label' => 'Wednesday 4 November', 'startedAt' => '10:30', 'scheduledStart' => '08:00'],
     ]);
 });
 
@@ -94,4 +95,53 @@ test('today only counts as an absence once it is over', function () {
     $absentDates = array_column(summariseNovember($this->staff)['absentDays'], 'date');
 
     expect($absentDates)->toBe(['2026-11-02', '2026-11-03']);
+});
+
+test('a staff member with their own hours is late against their own start time and absent only on their own working days', function () {
+    $this->staff->forceFill(['work_schedule' => [
+        '2' => ['start' => '12:00', 'end' => '20:00'],
+        '4' => ['start' => '12:00', 'end' => '20:00'],
+        '6' => ['start' => '09:00', 'end' => '13:00'],
+    ]])->save();
+
+    OfficeAttendance::factory()->for($this->staff)->clockedOut()->create(['clocked_in_at' => '2026-11-03 10:30:00', 'clocked_out_at' => '2026-11-03 19:00:00']);
+    OfficeAttendance::factory()->for($this->staff)->clockedOut()->create(['clocked_in_at' => '2026-11-05 11:30:00', 'clocked_out_at' => '2026-11-05 19:00:00']);
+
+    $summary = summariseNovember($this->staff);
+
+    expect($summary['workingDays'])->toBe(12)
+        ->and($summary['lateDays'])->toBe([
+            ['date' => '2026-11-05', 'label' => 'Thursday 5 November', 'startedAt' => '12:30', 'scheduledStart' => '12:00'],
+        ])
+        ->and(collect($summary['absentDays'])->pluck('date')->take(3)->all())->toBe(['2026-11-07', '2026-11-10', '2026-11-12']);
+});
+
+test('a single day can be given different hours or made a day off', function () {
+    WorkScheduleException::factory()->for($this->staff)->create(['date' => '2026-11-02', 'starts_at' => '14:00', 'ends_at' => '22:00']);
+    WorkScheduleException::factory()->for($this->staff)->dayOff()->create(['date' => '2026-11-03']);
+    OfficeAttendance::factory()->for($this->staff)->clockedOut()->create(['clocked_in_at' => '2026-11-02 12:55:00', 'clocked_out_at' => '2026-11-02 21:00:00']);
+
+    $summary = summariseNovember($this->staff);
+
+    expect($summary['workingDays'])->toBe(20)
+        ->and($summary['lateDays'])->toBe([])
+        ->and(collect($summary['absentDays'])->pluck('date'))->not->toContain('2026-11-02', '2026-11-03');
+});
+
+test('the lateness rule names the start time only when it is the same every working day', function () {
+    expect(SummariseAttendance::lateAfterLabel($this->staff))->toBe("08:00 (with 15 minutes' grace)");
+
+    $this->staff->forceFill(['work_schedule' => ['1' => ['start' => '08:00', 'end' => '16:00'], '2' => ['start' => '12:00', 'end' => '20:00']]])->save();
+
+    expect(SummariseAttendance::lateAfterLabel($this->staff))->toBe("the scheduled start time (with 15 minutes' grace)");
+});
+
+test('approved permission excuses lateness on its day without making it a leave day', function () {
+    LeaveRequest::factory()->for($this->staff)->permission('08:00', '11:00')->approved()->create(['starts_on' => '2026-11-03']);
+    OfficeAttendance::factory()->for($this->staff)->clockedOut()->create(['clocked_in_at' => '2026-11-03 10:00:00', 'clocked_out_at' => '2026-11-03 16:00:00']);
+
+    $summary = summariseNovember($this->staff);
+
+    expect($summary['lateDays'])->toBe([])
+        ->and($summary['leaveDays'])->toBe([]);
 });

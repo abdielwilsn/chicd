@@ -50,7 +50,7 @@ const supportOptions = programmes.map((programme, index) => ({
                     <article
                         v-for="programme in supportOptions"
                         :key="programme.slug"
-                        class="flex flex-col border-t-[5px] bg-cream/60"
+                        class="flex flex-col border-t-[5px] bg-white"
                         :class="programme.accent"
                     >
                         <img
@@ -105,7 +105,7 @@ const supportOptions = programmes.map((programme, index) => ({
                 <SiteButton :href="donate.url()" variant="donate">
                     Donate to CHICD
                 </SiteButton>
-                <SiteButton :href="getInvolved.volunteer.url()" variant="light">
+                <SiteButton :href="getInvolved.volunteer.url()" variant="primary">
                     Volunteer instead
                 </SiteButton>
             </template>

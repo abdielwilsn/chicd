@@ -35,6 +35,7 @@ class OpportunityResource extends JsonResource
             'closes_on' => $this->closes_on?->format('j F Y'),
             'is_closed' => $this->isClosed(),
             'application_url' => $this->application_url,
+            'application_platform' => $this->applicationPlatform(),
             'attachment_url' => $this->attachment_path ? Storage::disk('public')->url($this->attachment_path) : null,
             'attachment_size' => $this->attachment_size ? Number::fileSize($this->attachment_size, precision: 1) : null,
             'url' => route('get-involved.opportunity', $this->slug, absolute: false),

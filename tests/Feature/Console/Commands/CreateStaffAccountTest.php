@@ -5,14 +5,14 @@ use App\Mail\StaffInvitation;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 
-test('the command creates an admin account and emails a password link', function () {
+test('the command creates a super administrator account and emails a password link', function () {
     Mail::fake();
 
     $this->artisan('staff:create', ['email' => 'director@chicd.org', 'name' => 'Grace Etim', '--admin' => true])
-        ->expectsOutputToContain('Admin account created for Grace Etim')
+        ->expectsOutputToContain('Super administrator account created for Grace Etim')
         ->assertSuccessful();
 
-    expect(User::query()->where('email', 'director@chicd.org')->sole()->role)->toBe(UserRole::Admin);
+    expect(User::query()->where('email', 'director@chicd.org')->sole()->role)->toBe(UserRole::SuperAdmin);
     Mail::assertSent(StaffInvitation::class, fn (StaffInvitation $mail) => $mail->hasTo('director@chicd.org'));
 });
 

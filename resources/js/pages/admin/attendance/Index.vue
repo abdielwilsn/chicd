@@ -1,24 +1,27 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import {
     Building2,
     ChevronLeft,
     ChevronRight,
+    FileCheck2,
     MessageSquareWarning,
     Route,
     TriangleAlert,
     Users,
 } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import DownloadLinks from '@/components/staff/DownloadLinks.vue';
 import PortalEmptyState from '@/components/staff/PortalEmptyState.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
 import PortalPanel from '@/components/staff/PortalPanel.vue';
 import StatusBadge from '@/components/staff/StatusBadge.vue';
+import { usePermissions } from '@/composables/usePermissions';
 import { formatMinutes } from '@/lib/duration';
 import { index } from '@/routes/admin/attendance';
 import { index as corrections } from '@/routes/admin/corrections';
-import { consolidated, show } from '@/routes/admin/timesheets';
+import { consolidated, finaliseAll, show } from '@/routes/admin/timesheets';
 import type {
     AttendanceCounts,
     TimesheetStatusValue,
@@ -31,7 +34,7 @@ defineOptions({
     },
 });
 
-defineProps<{
+const props = defineProps<{
     month: string;
     monthLabel: string;
     previousMonth: string;
@@ -57,7 +60,55 @@ defineProps<{
         flagged: boolean;
     }[];
     pendingCorrectionsTotal: number;
+    /** When the month's timesheets are due to be submitted. */
+    deadline: string;
 }>();
+
+const { can } = usePermissions();
+
+const statusOrder: { status: TimesheetStatusValue; label: string }[] = [
+    { status: 'pending', label: 'pending review' },
+    { status: 'returned', label: 'returned for correction' },
+    { status: 'approved', label: 'approved' },
+    { status: 'submitted', label: 'submitted' },
+    { status: 'finalised', label: 'finalised' },
+];
+
+const progress = computed(() =>
+    statusOrder
+        .map((each) => ({
+            ...each,
+            count: props.staff.filter((person) => person.status === each.status)
+                .length,
+        }))
+        .filter((each) => each.count > 0),
+);
+
+const submittedCount = computed(
+    () => props.staff.filter((person) => person.status === 'submitted').length,
+);
+
+const finalising = ref(false);
+
+function finaliseSubmitted(): void {
+    if (
+        !window.confirm(
+            `Finalise ${submittedCount.value} submitted ${submittedCount.value === 1 ? 'timesheet' : 'timesheets'} for ${props.monthLabel}? Their pay can then be approved.`,
+        )
+    ) {
+        return;
+    }
+
+    router.post(
+        finaliseAll.url(props.month),
+        {},
+        {
+            preserveScroll: true,
+            onStart: () => (finalising.value = true),
+            onFinish: () => (finalising.value = false),
+        },
+    );
+}
 </script>
 
 <template>
@@ -74,7 +125,7 @@ defineProps<{
                 >
                     <SiteButton
                         :href="index.url({ query: { month: previousMonth } })"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -92,7 +143,7 @@ defineProps<{
                                 : undefined
                         "
                         :disabled="!nextMonth"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -179,6 +230,34 @@ defineProps<{
                             Office and field time are shown separately. Open
                             records are not counted.
                         </p>
+                        <p class="mt-1 text-[0.95rem]">
+                            Due to be submitted by {{ deadline
+                            }}<template v-if="progress.length"
+                                >:
+                                <template
+                                    v-for="(each, position) in progress"
+                                    :key="each.status"
+                                    >{{ position > 0 ? ' · ' : ''
+                                    }}<strong>{{ each.count }}</strong>
+                                    {{ each.label }}</template
+                                ></template
+                            >.
+                        </p>
+                        <SiteButton
+                            v-if="can('timesheets.finalise') && submittedCount"
+                            class="mt-3"
+                            size="sm"
+                            :disabled="finalising"
+                            @click="finaliseSubmitted"
+                        >
+                            <FileCheck2 />
+                            Finalise {{ submittedCount }} submitted
+                            {{
+                                submittedCount === 1
+                                    ? 'timesheet'
+                                    : 'timesheets'
+                            }}
+                        </SiteButton>
                     </div>
                     <div>
                         <p

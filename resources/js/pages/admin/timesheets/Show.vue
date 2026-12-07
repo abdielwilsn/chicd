@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import {
     Building2,
     CalendarX2,
@@ -9,23 +9,26 @@ import {
     MessageSquareWarning,
     Pencil,
     Route,
-    TriangleAlert,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import InputError from '@/components/InputError.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import CapturedLocation from '@/components/staff/CapturedLocation.vue';
 import CorrectionRequestCard from '@/components/staff/CorrectionRequestCard.vue';
-import DownloadLinks from '@/components/staff/DownloadLinks.vue';
 import PortalEmptyState from '@/components/staff/PortalEmptyState.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
-import PortalPanel from '@/components/staff/PortalPanel.vue';
 import RecordEditDialog from '@/components/staff/RecordEditDialog.vue';
-import StatusBadge from '@/components/staff/StatusBadge.vue';
-import { Spinner } from '@/components/ui/spinner';
+import TimesheetReviewPanel from '@/components/staff/TimesheetReviewPanel.vue';
 import { formatMinutes } from '@/lib/duration';
 import { index as attendanceOverview } from '@/routes/admin/attendance';
-import { approve, download, reopen, show } from '@/routes/admin/timesheets';
+import {
+    approve,
+    download,
+    finalise,
+    reopen,
+    returnMethod as returnTimesheet,
+    show,
+    submit,
+} from '@/routes/admin/timesheets';
 import AttendanceSummaryPanel from '@/components/staff/AttendanceSummaryPanel.vue';
 import type {
     AttendanceSummary,
@@ -33,7 +36,7 @@ import type {
     AdminOfficeAttendance,
     CorrectionRequest,
     RecordChange,
-    TimesheetStatusValue,
+    TimesheetReviewStatus,
     TimesheetTotals,
 } from '@/types';
 
@@ -43,13 +46,12 @@ const props = defineProps<{
     previousMonth: string;
     nextMonth: string | null;
     staff: { id: number; name: string; email: string };
-    timesheet: {
-        status: TimesheetStatusValue;
-        label: string;
-        approvedAt: string | null;
-        approvedBy: string | null;
+    timesheet: TimesheetReviewStatus & {
         approvalBlockers: string[];
+        deadline: string;
     };
+    /** What the signed-in administrator may do with this timesheet. */
+    can: { review: boolean; finalise: boolean };
     totals: TimesheetTotals;
     attendance: AttendanceSummary;
     lateAfter: string;
@@ -73,7 +75,21 @@ defineOptions({
     },
 });
 
-const isApproved = computed(() => props.timesheet.status === 'approved');
+const isApproved = computed(() => props.timesheet.isLocked);
+
+const actions = computed(() => {
+    const target = { user: props.staff.id, month: props.month };
+    const isFinalised = props.timesheet.status === 'finalised';
+
+    return {
+        return: props.can.review ? returnTimesheet.url(target) : undefined,
+        approve: props.can.review ? approve.url(target) : undefined,
+        submit: props.can.review ? submit.url(target) : undefined,
+        finalise: props.can.finalise ? finalise.url(target) : undefined,
+        reopen:
+            !isFinalised || props.can.finalise ? reopen.url(target) : undefined,
+    };
+});
 const pendingRequests = computed(() =>
     props.correctionRequests.filter((request) => request.status === 'pending'),
 );
@@ -92,37 +108,6 @@ function edit(
 ): void {
     editing.value = record;
     editOpen.value = true;
-}
-
-const approveForm = useForm({});
-const reopenForm = useForm({ reason: '' });
-const reopening = ref(false);
-
-const approvalErrors = computed(() => {
-    const error = (approveForm.errors as Partial<Record<'approval', string>>)
-        .approval;
-
-    return error ? [error] : [];
-});
-
-function approveTimesheet(): void {
-    approveForm.post(
-        approve.url({ user: props.staff.id, month: props.month }),
-        { preserveScroll: true },
-    );
-}
-
-function reopenTimesheet(): void {
-    reopenForm.delete(
-        reopen.url({ user: props.staff.id, month: props.month }),
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                reopening.value = false;
-                reopenForm.reset();
-            },
-        },
-    );
 }
 
 const figures = computed(() => [
@@ -160,7 +145,7 @@ const figures = computed(() => [
                         :href="
                             show.url({ user: staff.id, month: previousMonth })
                         "
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -178,7 +163,7 @@ const figures = computed(() => [
                                 : undefined
                         "
                         :disabled="!nextMonth"
-                        variant="ghostLight"
+                        variant="outline"
                         size="sm"
                         class="px-3"
                     >
@@ -219,115 +204,15 @@ const figures = computed(() => [
         </section>
 
         <div class="portal-container space-y-10 py-8 sm:py-10">
-            <PortalPanel title="Approval">
-                <div class="space-y-4">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <StatusBadge
-                            :status="timesheet.status"
-                            :label="timesheet.label"
-                        />
-                        <span v-if="isApproved" class="text-muted-foreground">
-                            by {{ timesheet.approvedBy ?? 'an admin' }} on
-                            {{ timesheet.approvedAt }}
-                        </span>
-                        <div class="ml-auto">
-                            <DownloadLinks
-                                :pdf-url="
-                                    download.url({
-                                        user: staff.id,
-                                        month,
-                                        format: 'pdf',
-                                    })
-                                "
-                                :csv-url="
-                                    download.url({
-                                        user: staff.id,
-                                        month,
-                                        format: 'csv',
-                                    })
-                                "
-                            />
-                        </div>
-                    </div>
-
-                    <template v-if="!isApproved">
-                        <ul
-                            v-if="timesheet.approvalBlockers.length"
-                            class="space-y-1"
-                        >
-                            <li
-                                v-for="blocker in timesheet.approvalBlockers"
-                                :key="blocker"
-                                class="flex items-center gap-2 text-sun-700 dark:text-sun-300"
-                            >
-                                <TriangleAlert class="size-4 shrink-0" />
-                                {{ blocker }}
-                            </li>
-                        </ul>
-                        <SiteButton
-                            :disabled="
-                                approveForm.processing ||
-                                timesheet.approvalBlockers.length > 0
-                            "
-                            data-test="approve-timesheet"
-                            @click="approveTimesheet"
-                        >
-                            <Spinner v-if="approveForm.processing" />
-                            Approve timesheet
-                        </SiteButton>
-                        <InputError
-                            v-for="error in approvalErrors"
-                            :key="error"
-                            :message="error"
-                        />
-                    </template>
-
-                    <template v-else>
-                        <p class="text-muted-foreground">
-                            The month's records are locked. Reopen the timesheet
-                            to correct them.
-                        </p>
-                        <SiteButton
-                            v-if="!reopening"
-                            variant="outline"
-                            size="sm"
-                            @click="reopening = true"
-                            >Reopen for corrections</SiteButton
-                        >
-                        <form
-                            v-else
-                            class="max-w-xl space-y-3"
-                            @submit.prevent="reopenTimesheet"
-                        >
-                            <label for="reopen-reason" class="portal-label-text"
-                                >Why is it being reopened?</label
-                            >
-                            <textarea
-                                id="reopen-reason"
-                                v-model="reopenForm.reason"
-                                rows="2"
-                                maxlength="1000"
-                                class="portal-input"
-                            />
-                            <InputError :message="reopenForm.errors.reason" />
-                            <div class="flex gap-2">
-                                <SiteButton
-                                    type="submit"
-                                    size="sm"
-                                    :disabled="reopenForm.processing"
-                                    >Reopen</SiteButton
-                                >
-                                <SiteButton
-                                    variant="link"
-                                    size="sm"
-                                    @click="reopening = false"
-                                    >Cancel</SiteButton
-                                >
-                            </div>
-                        </form>
-                    </template>
-                </div>
-            </PortalPanel>
+            <TimesheetReviewPanel
+                :timesheet="timesheet"
+                :staff-name="staff.name"
+                :downloads="{
+                    pdf: download.url({ user: staff.id, month, format: 'pdf' }),
+                    csv: download.url({ user: staff.id, month, format: 'csv' }),
+                }"
+                :actions="actions"
+            />
 
             <AttendanceSummaryPanel
                 :attendance="attendance"

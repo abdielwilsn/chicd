@@ -16,7 +16,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One staff member's pay for one month. Admins only.
+ * One staff member's pay for one month. Admins manage it; once it is
+ * approved the staff member can see it as a payslip.
  *
  * Amounts are in kobo and encrypted at rest. The monthly salary is copied
  * from the staff member when the pay is approved, so a later pay rise does
@@ -72,6 +73,18 @@ class PayrollRecord extends Model
     protected function forMonth(Builder $query, CarbonInterface $month): void
     {
         $query->whereDate('month', $month->format('Y-m-01'));
+    }
+
+    /**
+     * Pay that is approved or paid, which the staff member can see as a
+     * payslip. Pending pay can still change, so it has no payslip yet.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function onPayslip(Builder $query): void
+    {
+        $query->whereIn('status', [PayrollStatus::Approved, PayrollStatus::Paid]);
     }
 
     /**

@@ -14,10 +14,10 @@ const props = withDefaults(defineProps<Props>(), {
 
 const tones = {
     brand: {
-        section: 'bg-brand-800 text-white',
-        label: 'text-sun-300',
-        title: 'text-white',
-        body: 'text-brand-100',
+        section: 'border-t border-stone-200 bg-white text-ink',
+        label: 'text-brand-700',
+        title: 'text-brand-900',
+        body: 'text-stone-700',
     },
     sun: {
         section: 'bg-sun-400 text-brand-950',
@@ -26,7 +26,7 @@ const tones = {
         body: 'text-brand-950/85',
     },
     cream: {
-        section: 'bg-cream text-ink',
+        section: 'bg-white text-ink',
         label: 'text-brand-700',
         title: 'text-ink',
         body: 'text-stone-700',

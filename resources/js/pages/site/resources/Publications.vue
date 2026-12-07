@@ -87,7 +87,7 @@ watchDebounced(() => filters.search, applyFilters, { debounce: 350 });
                 <form
                     role="search"
                     aria-label="Search publications"
-                    class="mb-12 grid gap-4 border-t-[5px] border-sun-400 bg-cream p-5 sm:grid-cols-[minmax(0,1fr)_14rem_9rem_auto] sm:items-end sm:p-6"
+                    class="mb-12 grid gap-4 border-t-[5px] border-sun-400 bg-white p-5 sm:grid-cols-[minmax(0,1fr)_14rem_9rem_auto] sm:items-end sm:p-6"
                     @submit.prevent="applyFilters"
                 >
                     <div>
@@ -183,7 +183,7 @@ watchDebounced(() => filters.search, applyFilters, { debounce: 350 });
                 </PublicationLibrary>
 
                 <div
-                    class="mt-16 flex flex-col gap-5 border-t-[5px] border-brand-600 bg-cream p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+                    class="mt-16 flex flex-col gap-5 border-t-[5px] border-brand-600 bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
                 >
                     <p class="font-heading text-lg font-semibold text-ink">
                         Looking for our safeguarding, privacy and governance

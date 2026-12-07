@@ -14,7 +14,7 @@ defineProps<Props>();
 <template>
     <Link
         :href="`${work.index.url()}#${area.slug}`"
-        class="group flex h-full flex-col border-t-[5px] bg-cream/60 transition-colors hover:bg-cream"
+        class="group flex h-full flex-col border-t-[5px] bg-white transition-colors hover:bg-cream"
         :class="area.tone.border"
     >
         <div class="aspect-[3/2] overflow-hidden">

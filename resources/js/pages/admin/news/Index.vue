@@ -99,6 +99,9 @@ defineProps<{
                                 <AdminRowActions
                                     :edit-href="edit.url(post.id)"
                                     :destroy-url="destroy.url(post.id)"
+                                    content-type="news"
+                                    :content-id="post.id"
+                                    :is-published="post.is_published"
                                     :confirm-message="`Remove &quot;${post.title}&quot; from the website?`"
                                 />
                             </td>

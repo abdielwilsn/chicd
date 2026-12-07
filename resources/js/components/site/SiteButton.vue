@@ -13,6 +13,8 @@ type Props = {
     size?: SiteButtonVariants['size'];
     type?: 'button' | 'submit';
     disabled?: boolean;
+    /** Open an external link in a new tab. */
+    newTab?: boolean;
     class?: HTMLAttributes['class'];
 };
 
@@ -22,6 +24,7 @@ const props = withDefaults(defineProps<Props>(), {
     size: 'md',
     type: 'button',
     disabled: false,
+    newTab: false,
     class: undefined,
 });
 
@@ -49,7 +52,13 @@ const isPlainLink = computed(
 </script>
 
 <template>
-    <a v-if="href && isPlainLink" :href="href" :class="classes">
+    <a
+        v-if="href && isPlainLink"
+        :href="href"
+        :class="classes"
+        :target="newTab ? '_blank' : undefined"
+        :rel="newTab ? 'noopener noreferrer' : undefined"
+    >
         <slot />
         <ChevronRight v-if="isTextLink" />
     </a>

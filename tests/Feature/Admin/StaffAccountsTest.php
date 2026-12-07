@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\EmploymentType;
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Mail\StaffInvitation;
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -78,29 +81,107 @@ test('a new account needs a name, email address and permissions', function () {
         ->assertSessionHasErrors(['name', 'email', 'role']);
 });
 
-test('an admin changes another staff member\'s permissions', function () {
+test('a super administrator makes a staff member a restricted administrator with the permissions they need', function () {
     $staffMember = User::factory()->create();
 
-    $this->actingAs($this->admin)->patch(route('admin.staff.update', $staffMember), ['role' => 'admin'])
-        ->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->put(route('admin.staff.access', $staffMember), [
+        'role' => 'admin',
+        'permissions' => ['payroll.run', 'requests.leave.approve'],
+    ])->assertSessionHasNoErrors();
 
-    expect($staffMember->refresh()->role)->toBe(UserRole::Admin);
+    $staffMember->refresh();
+    expect($staffMember->role)->toBe(UserRole::Admin)
+        ->and($staffMember->permissions)->toBe(['salaries.view', 'payroll.run', 'requests.leave.recommend', 'requests.leave.approve'])
+        ->and($staffMember->hasPermission(Permission::ManageStaff))->toBeFalse();
 });
 
-test('an admin cannot change their own permissions', function () {
-    $this->actingAs($this->admin)->patch(route('admin.staff.update', $this->admin), ['role' => 'staff'])
-        ->assertSessionHasErrors(['role' => 'You cannot change your own permissions. Ask another admin to do it.']);
+test('administrators cannot change their own access', function () {
+    $this->actingAs($this->admin)->put(route('admin.staff.access', $this->admin), ['role' => 'staff'])
+        ->assertSessionHasErrors(['role' => 'You cannot change your own access. Ask another super administrator.']);
 
-    expect($this->admin->refresh()->role)->toBe(UserRole::Admin);
+    expect($this->admin->refresh()->role)->toBe(UserRole::SuperAdmin);
 });
 
-test('staff cannot give themselves admin permissions', function () {
+test('a restricted administrator who manages permissions can only give permissions they have', function () {
+    $manager = User::factory()->restrictedAdmin([Permission::ManagePermissions, Permission::ViewStaff, Permission::AccessAllUnits])->create();
     $staffMember = User::factory()->create();
 
-    $this->actingAs($staffMember)->patch(route('admin.staff.update', $staffMember), ['role' => 'admin'])
+    $this->actingAs($manager)->put(route('admin.staff.access', $staffMember), ['role' => 'admin', 'permissions' => ['salaries.view']])
+        ->assertSessionHasErrors(['permissions' => 'You can only give permissions that you have yourself.']);
+
+    $this->actingAs($manager)->put(route('admin.staff.access', $staffMember), ['role' => 'super_admin'])
+        ->assertSessionHasErrors(['role' => 'Only a super administrator can give or remove complete access.']);
+
+    $this->actingAs($manager)->put(route('admin.staff.access', $this->admin), ['role' => 'staff'])
+        ->assertSessionHasErrors(['role' => 'Only a super administrator can give or remove complete access.']);
+
+    expect($staffMember->refresh()->role)->toBe(UserRole::Staff)
+        ->and($this->admin->refresh()->role)->toBe(UserRole::SuperAdmin);
+});
+
+test('staff cannot give themselves administrative access', function () {
+    $staffMember = User::factory()->create();
+
+    $this->actingAs($staffMember)->put(route('admin.staff.access', $staffMember), ['role' => 'super_admin'])
         ->assertForbidden();
 
     expect($staffMember->refresh()->role)->toBe(UserRole::Staff);
+});
+
+test('an administrator records a staff member\'s staff ID, unit, managers and employment details', function () {
+    $department = Department::factory()->create(['name' => 'Programmes']);
+    $manager = User::factory()->create();
+    $supervisor = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $staffMember = User::factory()->create(['email' => 'ada@example.com']);
+
+    $this->actingAs($this->admin)->patch(route('admin.staff.update', $staffMember), [
+        'name' => 'Ada Okon',
+        'email' => 'ada@example.com',
+        'staff_number' => 'CHICD/024',
+        'department_id' => $department->id,
+        'line_manager_id' => $manager->id,
+        'supervisor_id' => $supervisor->id,
+        'timesheet_reviewer_id' => $reviewer->id,
+        'job_title' => 'Programme Officer',
+        'employment_type' => 'full_time',
+        'employment_started_on' => '2026-03-02',
+    ])->assertSessionHasNoErrors();
+
+    $staffMember->refresh();
+    expect($staffMember->staff_number)->toBe('CHICD/024')
+        ->and($staffMember->department_id)->toBe($department->id)
+        ->and($staffMember->line_manager_id)->toBe($manager->id)
+        ->and($staffMember->supervisor_id)->toBe($supervisor->id)
+        ->and($staffMember->timesheet_reviewer_id)->toBe($reviewer->id)
+        ->and($staffMember->employment_type)->toBe(EmploymentType::FullTime)
+        ->and($staffMember->employment_started_on->toDateString())->toBe('2026-03-02');
+});
+
+test('two staff members cannot share a staff ID, and no one manages themselves', function () {
+    User::factory()->create(['staff_number' => 'CHICD/001']);
+    $staffMember = User::factory()->create();
+
+    $this->actingAs($this->admin)->patch(route('admin.staff.update', $staffMember), [
+        'name' => $staffMember->name,
+        'email' => $staffMember->email,
+        'staff_number' => 'CHICD/001',
+        'line_manager_id' => $staffMember->id,
+        'timesheet_reviewer_id' => $staffMember->id,
+    ])->assertSessionHasErrors([
+        'staff_number' => 'Another staff member already has this staff ID.',
+        'line_manager_id' => 'A staff member cannot be their own line manager.',
+        'timesheet_reviewer_id' => 'A staff member cannot review their own timesheets.',
+    ]);
+});
+
+test('salaries are left out for administrators who may not see them', function () {
+    $viewer = User::factory()->restrictedAdmin([Permission::ViewStaff, Permission::AccessAllUnits])->create();
+    User::factory()->create(['monthly_salary' => 25_000_000]);
+
+    $this->actingAs($viewer)->get(route('admin.staff.index'))->assertInertia(fn (Assert $page) => $page
+        ->missing('staff.0.monthly_salary')
+    );
 });
 
 test('an admin emails a staff member a new password link', function () {

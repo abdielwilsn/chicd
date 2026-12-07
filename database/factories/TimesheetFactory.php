@@ -27,7 +27,20 @@ class TimesheetFactory extends Factory
     }
 
     /**
-     * A timesheet an admin has approved.
+     * A timesheet returned to the staff member for correction.
+     */
+    public function returned(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => TimesheetStatus::Returned,
+            'return_note' => 'Please add the missing field activity on the 14th.',
+            'returned_by' => User::factory()->admin(),
+            'returned_at' => now(),
+        ]);
+    }
+
+    /**
+     * A timesheet the reviewing officer has approved, which locks its records.
      */
     public function approved(): static
     {
@@ -35,6 +48,30 @@ class TimesheetFactory extends Factory
             'status' => TimesheetStatus::Approved,
             'approved_by' => User::factory()->admin(),
             'approved_at' => now(),
+        ]);
+    }
+
+    /**
+     * An approved timesheet submitted for finalising.
+     */
+    public function submitted(): static
+    {
+        return $this->approved()->state(fn (array $attributes) => [
+            'status' => TimesheetStatus::Submitted,
+            'submitted_by' => fn (array $attributes) => $attributes['approved_by'],
+            'submitted_at' => now(),
+        ]);
+    }
+
+    /**
+     * A finalised timesheet, whose pay can be approved.
+     */
+    public function finalised(): static
+    {
+        return $this->submitted()->state(fn (array $attributes) => [
+            'status' => TimesheetStatus::Finalised,
+            'finalised_by' => User::factory()->admin(),
+            'finalised_at' => now(),
         ]);
     }
 }

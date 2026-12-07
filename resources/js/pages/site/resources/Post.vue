@@ -37,7 +37,7 @@ defineProps<{
                 <div class="max-w-3xl">
                     <div
                         v-if="post.event_starts"
-                        class="mb-10 space-y-2 border-l-4 border-sun-400 bg-cream px-5 py-4 font-semibold text-ink"
+                        class="mb-10 space-y-2 border-l-4 border-sun-400 bg-white px-5 py-4 font-semibold text-ink"
                     >
                         <p class="flex items-start gap-2">
                             <CalendarDays
@@ -77,7 +77,7 @@ defineProps<{
 
         <section
             v-if="morePosts.length"
-            class="border-t border-stone-200 bg-cream/40 py-20 sm:py-24"
+            class="border-t border-stone-200 bg-white py-20 sm:py-24"
         >
             <div class="site-container">
                 <SectionIntro title="More From CHICD" />

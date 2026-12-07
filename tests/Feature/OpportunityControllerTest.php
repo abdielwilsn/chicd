@@ -41,6 +41,20 @@ test('a closed opportunity can still be viewed, marked as closed', function () {
     );
 });
 
+test('the page names where the application link leads', function (string $url, string $platform) {
+    $opportunity = Opportunity::factory()->create(['application_url' => $url]);
+
+    $this->get(route('get-involved.opportunity', $opportunity->slug))->assertInertia(fn (Assert $page) => $page
+        ->where('opportunity.application_url', $url)
+        ->where('opportunity.application_platform', $platform)
+    );
+})->with([
+    'Google Forms' => ['https://docs.google.com/forms/d/e/abc/viewform', 'Google Forms'],
+    'Google Forms short link' => ['https://forms.gle/abc123', 'Google Forms'],
+    'Microsoft Forms' => ['https://forms.office.com/r/abc123', 'Microsoft Forms'],
+    'another website' => ['https://www.careers.example.org/apply', 'careers.example.org'],
+]);
+
 test('a draft opportunity has no public page', function () {
     $opportunity = Opportunity::factory()->unpublished()->create();
 

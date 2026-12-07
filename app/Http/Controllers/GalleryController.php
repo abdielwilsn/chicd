@@ -10,12 +10,12 @@ use Inertia\Response;
 class GalleryController extends Controller
 {
     /**
-     * Show the Media Gallery of photographs and videos.
+     * Show the published photographs and videos chosen for the Media Gallery.
      */
     public function __invoke(): Response
     {
         return Inertia::render('site/resources/Gallery', [
-            'items' => MediaItemResource::collection(MediaItem::query()->ordered()->get())->resolve(),
+            'items' => MediaItemResource::collection(MediaItem::query()->inGallery()->with('programme')->ordered()->get())->resolve(),
         ]);
     }
 }

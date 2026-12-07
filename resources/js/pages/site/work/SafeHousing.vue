@@ -13,12 +13,21 @@ import EnquiryForm from '@/components/site/EnquiryForm.vue';
 import FormPanel from '@/components/site/FormPanel.vue';
 import PageHeader from '@/components/site/PageHeader.vue';
 import PlusList from '@/components/site/PlusList.vue';
+import ProgrammePhotos from '@/components/site/ProgrammePhotos.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import { siteImages } from '@/lib/siteContent';
 import { donate } from '@/routes';
 import getInvolved from '@/routes/get-involved';
 import work from '@/routes/work';
+import type { MediaItem } from '@/types';
+
+const props = defineProps<{
+    /** The main photograph chosen in the gallery, if any. */
+    cover: { src: string; alt: string } | null;
+    /** Photographs and videos shown under the programme. */
+    photos: MediaItem[];
+}>();
 
 const donateToSafeHousing = donate.url({ query: { fund: 'safe-housing' } });
 
@@ -71,7 +80,7 @@ const enquiryTips = [
 
     <div>
         <PageHeader
-            :image="siteImages.safeHousing"
+            :image="props.cover ?? siteImages.safeHousing"
             eyebrow="Safe Housing Programme · An Initiative of CHICD"
             title="A Safe Place. A Dignified Stay."
             :breadcrumbs="[
@@ -91,7 +100,7 @@ const enquiryTips = [
                 their privacy, dignity and independence.
             </p>
             <template #actions>
-                <SiteButton href="#enquiry" variant="light" size="lg">
+                <SiteButton href="#enquiry" variant="primary" size="lg">
                     Make a Confidential Enquiry
                 </SiteButton>
                 <SiteButton
@@ -160,7 +169,7 @@ const enquiryTips = [
             </div>
         </section>
 
-        <section class="bg-cream py-20 sm:py-24">
+        <section class="bg-white py-20 sm:py-24">
             <div class="site-container">
                 <SectionIntro title="What We Provide" />
                 <ul class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -188,9 +197,9 @@ const enquiryTips = [
                 </ul>
 
                 <div class="mt-12 grid lg:grid-cols-2">
-                    <div class="bg-brand-900 p-8 text-brand-100 sm:p-12">
+                    <div class="border border-stone-200 bg-white p-8 text-stone-700 sm:p-12">
                         <h2
-                            class="font-heading text-[1.8rem] font-bold text-white"
+                            class="font-heading text-[1.8rem] font-bold text-brand-900"
                         >
                             Admission and Eligibility
                         </h2>
@@ -269,6 +278,8 @@ const enquiryTips = [
             </div>
         </section>
 
+        <ProgrammePhotos :photos="photos" />
+
         <CallToAction
             eyebrow="Support Safe Housing"
             title="Help Keep a Safe Place Available"
@@ -284,7 +295,7 @@ const enquiryTips = [
                 </SiteButton>
                 <SiteButton
                     :href="getInvolved.partnerships.url()"
-                    variant="light"
+                    variant="primary"
                 >
                     Partner With Us
                 </SiteButton>
