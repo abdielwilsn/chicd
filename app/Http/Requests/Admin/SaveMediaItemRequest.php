@@ -43,7 +43,8 @@ class SaveMediaItemRequest extends FormRequest
 
         return [
             ...$fileRules,
-            'poster' => [$type === MediaType::Video ? 'nullable' : 'prohibited', File::image()->max(4 * 1024)],
+            // The form always sends a poster field, empty for photographs.
+            'poster' => ['nullable', $type === MediaType::Video ? File::image()->max(4 * 1024) : 'prohibited'],
             'show_under' => ['nullable', 'string', Rule::in(array_column(MediaItem::placementOptions(), 'value'))],
             'show_in_gallery' => ['boolean'],
             'is_cover' => ['boolean'],

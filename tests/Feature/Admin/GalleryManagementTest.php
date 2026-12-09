@@ -35,6 +35,31 @@ test('an admin adds a photograph for the home page hero', function () {
     Storage::disk('public')->assertExists($item->file_path);
 });
 
+test('a photograph uploads with the empty poster field the form always sends', function () {
+    $this->actingAs($this->admin)->post(route('admin.gallery.store'), [
+        'type' => 'photo',
+        'items' => [['file' => UploadedFile::fake()->image('outreach.jpg', 1600, 900), 'alt_text' => 'A nurse talking with mothers', 'caption' => '']],
+        'show_under' => '',
+        'poster' => '',
+        'show_in_gallery' => '1',
+        'is_cover' => '0',
+        'show_in_hero' => '0',
+        'is_published' => '1',
+    ])->assertRedirect(route('admin.gallery.index'))->assertSessionHasNoErrors();
+
+    expect(MediaItem::sole()->isPublished())->toBeTrue();
+});
+
+test('a photograph cannot be given a poster', function () {
+    $this->actingAs($this->admin)->post(route('admin.gallery.store'), [
+        'type' => 'photo',
+        'items' => [['file' => UploadedFile::fake()->image('outreach.jpg'), 'alt_text' => 'A nurse talking with mothers']],
+        'poster' => UploadedFile::fake()->image('poster.jpg'),
+    ])->assertSessionHasErrors('poster');
+
+    expect(MediaItem::count())->toBe(0);
+});
+
 test('an admin adds several photographs under a programme, after the ones already there', function () {
     $programme = Programme::factory()->create();
     $existing = MediaItem::factory()->create(['programme_id' => $programme->id, 'sort_order' => 4]);
