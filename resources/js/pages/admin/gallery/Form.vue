@@ -25,6 +25,8 @@ const props = defineProps<{
     placements: Option[];
     /** The choice to start with. */
     under: string;
+    /** The largest upload the server accepts, in bytes; 0 for no limit. */
+    maxUploadBytes: number;
 }>();
 
 defineOptions({
@@ -127,7 +129,47 @@ const shared = (data: {
     poster: isVideo.value ? data.poster : null,
 });
 
+const megabytes = (bytes: number): string =>
+    `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`;
+
+/**
+ * PHP throws away a request bigger than its limit, so stop before sending
+ * one and say how to fit it in.
+ */
+function fitsUploadLimit(): boolean {
+    if (!props.maxUploadBytes) {
+        return true;
+    }
+
+    const files = [
+        ...form.items.map((upload) => upload.file),
+        form.file,
+        isVideo.value ? form.poster : null,
+    ].filter((file): file is File => file !== null);
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+
+    // Leave room for the form's text fields and multipart overhead.
+    if (total <= props.maxUploadBytes * 0.95) {
+        return true;
+    }
+
+    const message =
+        files.length > 1
+            ? `These files add up to ${megabytes(total)}, but the server accepts ${megabytes(props.maxUploadBytes)} at a time. Remove some and add them in a second go.`
+            : `This file is ${megabytes(total)}, but the server accepts ${megabytes(props.maxUploadBytes)} at a time. Choose a smaller file.`;
+
+    form.setError(props.item ? 'file' : 'items', message);
+
+    return false;
+}
+
 function submit(): void {
+    form.clearErrors('items', 'file');
+
+    if (!fitsUploadLimit()) {
+        return;
+    }
+
     if (props.item) {
         // Files only travel in a POST, so the update is sent as a spoofed PUT.
         form.transform((data) => ({

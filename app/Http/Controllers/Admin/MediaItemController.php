@@ -55,6 +55,7 @@ class MediaItemController extends Controller
             'item' => null,
             'placements' => MediaItem::placementOptions(),
             'under' => $request->string('under')->toString(),
+            'maxUploadBytes' => $this->maxUploadBytes(),
         ]);
     }
 
@@ -121,6 +122,7 @@ class MediaItemController extends Controller
             'item' => AdminMediaItemResource::make($mediaItem->load('programme:id,name'))->resolve(),
             'placements' => MediaItem::placementOptions(),
             'under' => $mediaItem->placement(),
+            'maxUploadBytes' => $this->maxUploadBytes(),
         ]);
     }
 
@@ -218,5 +220,25 @@ class MediaItemController extends Controller
             ->where('flagship_programme', $item->flagship_programme)
             ->where('is_cover', true)
             ->update(['is_cover' => false]);
+    }
+
+    /**
+     * The largest request the server accepts, in bytes, so the form can
+     * stop an upload PHP would discard. Zero means no limit.
+     */
+    private function maxUploadBytes(): int
+    {
+        $limit = trim((string) ini_get('post_max_size'));
+
+        if ($limit === '' || ! preg_match('/^(\d+)\s*([KMG]?)/i', $limit, $matches)) {
+            return 0;
+        }
+
+        return (int) $matches[1] * match (strtoupper($matches[2])) {
+            'K' => 1024,
+            'M' => 1024 ** 2,
+            'G' => 1024 ** 3,
+            default => 1,
+        };
     }
 }
