@@ -28,6 +28,7 @@ const employeeDetails = computed(() => [
     { label: 'Job title', value: props.payslip.employee.jobTitle },
     { label: 'Department or unit', value: props.payslip.employee.department },
     { label: 'Employment type', value: props.payslip.employee.employmentType },
+    { label: 'Staff category', value: props.payslip.employee.staffCategory },
 ]);
 
 const attendance = computed(() => [
@@ -96,6 +97,34 @@ const attendance = computed(() => [
                         <dd class="tabular-nums">
                             {{ payslip.adjustment.isDeduction ? '−' : '+' }}
                             {{ payslip.adjustment.amount }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4 py-3 font-semibold">
+                        <dt>Gross pay</dt>
+                        <dd class="tabular-nums">{{ payslip.grossPay }}</dd>
+                    </div>
+                    <div
+                        v-for="deduction in payslip.deductions"
+                        :key="deduction.name"
+                        class="flex justify-between gap-4 py-3"
+                    >
+                        <dt>
+                            {{ deduction.name }}
+                            <span
+                                v-if="deduction.basis"
+                                class="block text-[0.9rem] text-muted-foreground"
+                                >{{ deduction.basis }}</span
+                            >
+                        </dt>
+                        <dd class="tabular-nums">− {{ deduction.amount }}</dd>
+                    </div>
+                    <div
+                        v-if="payslip.deductions.length"
+                        class="flex justify-between gap-4 py-3 font-semibold"
+                    >
+                        <dt>Total deductions</dt>
+                        <dd class="tabular-nums">
+                            − {{ payslip.totalDeductions }}
                         </dd>
                     </div>
                     <div

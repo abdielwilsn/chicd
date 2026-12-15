@@ -4,18 +4,22 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Staff\DeactivateStaffMember;
 use App\Actions\Staff\InviteStaffMember;
+use App\Enums\DeductionMethod;
 use App\Enums\EmploymentType;
 use App\Enums\Permission;
+use App\Enums\StaffCategory;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStaffMemberRequest;
 use App\Http\Requests\Admin\UpdateStaffMemberRequest;
 use App\Http\Requests\Admin\UpdateStaffSalaryRequest;
 use App\Http\Resources\AdminStaffMemberResource;
+use App\Models\DeductionType;
 use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,10 +40,14 @@ class StaffController extends Controller
             'workScheduleExceptions' => fn ($query) => $query->whereDate('date', '>=', now(config('chicd.timezone'))->subDays(31)->toDateString())->orderBy('date'),
         ];
 
+        if ($administrator->hasPermission(Permission::ViewSalaries)) {
+            $relations[] = 'staffDeductions';
+        }
+
         return Inertia::render('admin/staff/Index', [
             'staff' => AdminStaffMemberResource::collection(
                 User::query()->accessibleBy($administrator)->whereNull('deactivated_at')->with($relations)
-                    ->orderByRaw('case role when ? then 0 when ? then 1 else 2 end', [UserRole::SuperAdmin->value, UserRole::Admin->value])
+                    ->orderByRaw('case role when ? then 0 when ? then 1 when ? then 2 else 3 end', [UserRole::Owner->value, UserRole::ChiefAdmin->value, UserRole::Admin->value])
                     ->orderBy('name')
                     ->get()
             )->resolve(),
@@ -62,9 +70,16 @@ class StaffController extends Controller
                     'detail' => collect([$user->staff_number, $user->job_title])->filter()->implode(' · '),
                 ]),
             'roles' => collect(UserRole::cases())->map(fn (UserRole $role): array => ['value' => $role->value, 'label' => $role->label(), 'description' => $role->description()]),
+            'assignableRoles' => array_map(fn (UserRole $role): string => $role->value, $administrator->assignableRoles()),
+            'staffCategories' => StaffCategory::options(),
+            'categoryCounts' => $this->categoryCounts($administrator),
             'employmentTypes' => collect(EmploymentType::cases())->map(fn (EmploymentType $type): array => ['value' => $type->value, 'label' => $type->label()]),
             'permissionCatalogue' => Permission::catalogue(),
             'organisationSchedule' => User::organisationSchedule(),
+            'deductionTypes' => $administrator->hasPermission(Permission::ViewSalaries)
+                ? DeductionType::query()->ordered()->get()->map(fn (DeductionType $type): array => ['id' => $type->id, 'name' => $type->name, 'is_statutory' => $type->isStatutory()])
+                : [],
+            'deductionMethods' => DeductionMethod::options(),
             'today' => now(config('chicd.timezone'))->toDateString(),
         ]);
     }
@@ -104,16 +119,35 @@ class StaffController extends Controller
     }
 
     /**
-     * Set a staff member's current monthly salary, used for payroll from the
-     * next approval. Pay already approved keeps the salary it was approved
-     * with.
+     * Set a staff member's monthly salary and how each deduction applies to
+     * them, used for payroll from the next approval. Pay already approved
+     * keeps the salary and deductions it was approved with.
      */
     public function updateSalary(UpdateStaffSalaryRequest $request, User $user): RedirectResponse
     {
-        $user->monthly_salary = $request->salaryInKobo();
-        $user->save();
+        DB::transaction(function () use ($request, $user): void {
+            $user->monthly_salary = $request->salaryInKobo();
+            $user->save();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name\'s salary was saved.', ['name' => $user->name])]);
+            if (! $request->hasDeductions()) {
+                return;
+            }
+
+            foreach ($request->deductionSetup() as $typeId => $setup) {
+                if ($setup === null) {
+                    $user->staffDeductions()->where('deduction_type_id', $typeId)->delete();
+
+                    continue;
+                }
+
+                $deduction = $user->staffDeductions()->firstOrNew(['deduction_type_id' => $typeId]);
+                $deduction->fill($setup)->save();
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->hasDeductions()
+            ? __(':name\'s salary and deductions were saved.', ['name' => $user->name])
+            : __(':name\'s salary was saved.', ['name' => $user->name])]);
 
         return back();
     }
@@ -143,8 +177,8 @@ class StaffController extends Controller
             throw ValidationException::withMessages(['account' => 'You cannot deactivate your own account. Ask another admin to do it.']);
         }
 
-        if ($user->isSuperAdmin() && ! $request->user()->isSuperAdmin()) {
-            throw ValidationException::withMessages(['account' => 'Only a super administrator can deactivate a super administrator.']);
+        if (($reason = $request->user()->protectedAccountReason($user)) !== null) {
+            throw ValidationException::withMessages(['account' => $reason]);
         }
 
         abort_unless($user->isActive(), 409, 'This account is already deactivated.');
@@ -168,5 +202,34 @@ class StaffController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name can sign in again.', ['name' => $user->name])]);
 
         return back();
+    }
+
+    /**
+     * How many active staff are in each category, among the staff the
+     * administrator can see, with those not yet given one.
+     *
+     * @return list<array{value: string|null, label: string, count: int}>
+     */
+    private function categoryCounts(User $administrator): array
+    {
+        $counts = User::query()->accessibleBy($administrator)->whereNull('deactivated_at')
+            ->toBase()
+            ->selectRaw('staff_category, count(*) as aggregate')
+            ->groupBy('staff_category')
+            ->pluck('aggregate', 'staff_category');
+
+        $rows = array_map(fn (StaffCategory $category): array => [
+            'value' => $category->value,
+            'label' => $category->label(),
+            'count' => (int) ($counts[$category->value] ?? 0),
+        ], StaffCategory::cases());
+
+        $uncategorised = (int) ($counts[''] ?? 0);
+
+        if ($uncategorised > 0) {
+            $rows[] = ['value' => null, 'label' => 'No category yet', 'count' => $uncategorised];
+        }
+
+        return $rows;
     }
 }

@@ -18,12 +18,14 @@ import type { AdminStaffMember, Option, PermissionGroup } from '@/types';
 const props = defineProps<{
     member: AdminStaffMember | null;
     roles: (Option & { description: string })[];
+    /** The levels the signed-in administrator may give. */
+    assignableRoles: string[];
     catalogue: PermissionGroup[];
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
 
-const { can, isSuperAdmin } = usePermissions();
+const { can, hasFullAccess } = usePermissions();
 
 const form = useForm({
     role: 'staff' as string,
@@ -86,14 +88,12 @@ const toggle = (permission: string, checked: boolean): void => {
     form.permissions = [...next];
 };
 
-/** A restricted administrator can only give what they have. */
+/** An administrator without full access can only give what they have. */
 const canGive = (permission: string): boolean =>
-    isSuperAdmin.value || can(permission);
+    hasFullAccess.value || can(permission);
 
 const roleOptions = computed(() =>
-    props.roles.filter(
-        (role) => role.value !== 'super_admin' || isSuperAdmin.value,
-    ),
+    props.roles.filter((role) => props.assignableRoles.includes(role.value)),
 );
 
 const save = (): void => {

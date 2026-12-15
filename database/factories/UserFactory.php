@@ -62,12 +62,23 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that the user is a super administrator, with every permission.
+     * Indicate that the user is a Chief Admin, with every permission.
      */
     public function admin(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => UserRole::SuperAdmin,
+            'role' => UserRole::ChiefAdmin,
+        ]);
+    }
+
+    /**
+     * Indicate that the user is the Owner: every permission, and an account
+     * only an Owner can change.
+     */
+    public function owner(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Owner,
         ]);
     }
 

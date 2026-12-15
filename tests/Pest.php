@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\DeductionMethod;
+use App\Models\DeductionType;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +50,15 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Mark every statutory deduction Not applicable for a staff member, so their
+ * pay can be approved without deductions.
+ */
+function markDeductionsNotApplicable(User $user): void
+{
+    foreach (DeductionType::query()->whereNotNull('code')->get() as $type) {
+        $user->staffDeductions()->updateOrCreate(['deduction_type_id' => $type->id], ['method' => DeductionMethod::NotApplicable]);
+    }
 }

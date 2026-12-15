@@ -8,6 +8,7 @@ import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
 import PortalPanel from '@/components/staff/PortalPanel.vue';
 import StatusBadge from '@/components/staff/StatusBadge.vue';
 import { Spinner } from '@/components/ui/spinner';
+import { usePermissions } from '@/composables/usePermissions';
 import { destroy, index, store, update } from '@/routes/admin/statistics';
 import type {
     AdminOrganisationStatistic,
@@ -25,6 +26,14 @@ const props = defineProps<{
     /** Website records a figure can be counted from. */
     sources: StatisticSourceOption[];
 }>();
+
+const { can } = usePermissions();
+
+/** Only administrators who can publish show, hide or change live figures. */
+const canPublish = computed(() => can('website.publish'));
+
+const canChange = (statistic: AdminOrganisationStatistic): boolean =>
+    canPublish.value || !statistic.is_visible;
 
 const form = useForm({
     value: '',
@@ -115,7 +124,14 @@ const remove = (statistic: AdminOrganisationStatistic): void => {
                 The figures in the "CHICD at a glance" strip on the home page.
                 Figures CHICD reports, such as beneficiaries or communities
                 reached, are entered here. Figures the website can count, such
-                as programmes, update by themselves.
+                as programmes, update by themselves. To show how many volunteers
+                CHICD has, add a counted figure and choose "Active volunteers":
+                it counts the active staff portal accounts in the Volunteers
+                category, so it stays up to date as volunteers join or leave.
+            </p>
+            <p v-if="!canPublish">
+                You can add figures and change hidden ones. An administrator who
+                can publish shows them on the home page.
             </p>
         </PortalPageHeader>
 
@@ -256,10 +272,20 @@ const remove = (statistic: AdminOrganisationStatistic): void => {
                             class="portal-input tabular-nums"
                         />
                     </AdminField>
-                    <label class="flex items-center gap-2 sm:col-span-3">
+                    <label
+                        v-if="canPublish"
+                        class="flex items-center gap-2 sm:col-span-3"
+                    >
                         <input v-model="form.is_visible" type="checkbox" />
                         Show on the home page
                     </label>
+                    <p
+                        v-else-if="!editing"
+                        class="text-[0.95rem] text-muted-foreground sm:col-span-3"
+                    >
+                        The figure is saved hidden until an administrator who
+                        can publish shows it.
+                    </p>
                     <div class="flex gap-2 sm:col-span-3">
                         <SiteButton type="submit" :disabled="form.processing">
                             <Spinner v-if="form.processing" />
@@ -328,8 +354,16 @@ const remove = (statistic: AdminOrganisationStatistic): void => {
                                 <span v-else>Entered by an administrator</span>
                             </p>
                         </div>
-                        <span class="flex flex-wrap gap-4">
+                        <span
+                            v-if="!canChange(statistic)"
+                            class="text-[0.9rem] text-muted-foreground"
+                        >
+                            On the home page: only administrators who can
+                            publish can change it.
+                        </span>
+                        <span v-else class="flex flex-wrap gap-4">
                             <button
+                                v-if="canPublish"
                                 type="button"
                                 class="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:underline dark:text-brand-200"
                                 @click="

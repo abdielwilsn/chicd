@@ -1,19 +1,43 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
-import { Mail, MapPin, Phone } from '@lucide/vue';
+import { Mail, MapPin, Navigation, Phone } from '@lucide/vue';
 import { computed } from 'vue';
 import EnquiryForm from '@/components/site/EnquiryForm.vue';
 import FormPanel from '@/components/site/FormPanel.vue';
 import PageHeader from '@/components/site/PageHeader.vue';
+import SiteButton from '@/components/site/SiteButton.vue';
 import SocialLinks from '@/components/site/SocialLinks.vue';
 import { contact as contactRoute } from '@/routes';
 
 const page = usePage();
 const contact = computed(() => page.props.site.contact);
 
+/**
+ * Where the map and directions point: the office entrance's pin once an
+ * administrator has set it, otherwise the address.
+ */
+const destination = computed(() => {
+    const pin = page.props.site.mapPin;
+
+    if (pin) {
+        return `${pin.latitude},${pin.longitude}`;
+    }
+
+    return (contact.value.address ?? 'Uyo, Akwa Ibom State, Nigeria').replace(
+        /\n/g,
+        ', ',
+    );
+});
+
 const mapUrl = computed(
     () =>
-        `https://www.google.com/maps?q=${encodeURIComponent(contact.value.address ?? 'Uyo, Akwa Ibom State, Nigeria')}&output=embed`,
+        `https://www.google.com/maps?q=${encodeURIComponent(destination.value)}&z=${page.props.site.mapPin ? 18 : 16}&output=embed`,
+);
+
+/** Google Maps directions to the office from wherever the visitor is. */
+const directionsUrl = computed(
+    () =>
+        `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination.value)}`,
 );
 
 const subjects = [
@@ -120,14 +144,20 @@ const subjects = [
                     />
                 </FormPanel>
 
-                <div class="border-t-[5px] border-brand-600 lg:col-span-5">
-                    <iframe
-                        :src="mapUrl"
-                        title="Map showing Uyo, Akwa Ibom State, Nigeria"
-                        class="aspect-[4/3] w-full bg-cream"
-                        loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade"
-                    />
+                <div class="lg:col-span-5">
+                    <div class="border-t-[5px] border-brand-600">
+                        <iframe
+                            :src="mapUrl"
+                            title="Map showing the CHICD office entrance"
+                            class="aspect-[4/3] w-full bg-cream"
+                            loading="lazy"
+                            referrerpolicy="no-referrer-when-downgrade"
+                        />
+                    </div>
+                    <SiteButton :href="directionsUrl" new-tab class="mt-5">
+                        <Navigation />
+                        Get directions
+                    </SiteButton>
                 </div>
             </div>
         </section>

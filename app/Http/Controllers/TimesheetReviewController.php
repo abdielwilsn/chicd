@@ -89,7 +89,7 @@ class TimesheetReviewController extends Controller
             'staff' => ['id' => $user->id, 'name' => $user->name, 'jobTitle' => $user->job_title],
             'timesheet' => [
                 ...TimesheetStatusResource::forMonth($review),
-                'approvalBlockers' => $this->reviewTimesheet->approvalBlockers($user, $month, $timesheet['totals']['openRecords'], $correctionRequests->filter->isPending()->count()),
+                'approvalBlockers' => $this->reviewTimesheet->approvalBlockers($user, $month, $timesheet['totals']['openRecords'], $correctionRequests->filter->isPending()->count(), $timesheet['totals']['awaitingLocationReview']),
                 'deadline' => SiteSetting::timesheetDeadline($month)->format('j F Y'),
             ],
             'totals' => $timesheet['totals'],

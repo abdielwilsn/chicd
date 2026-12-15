@@ -10,6 +10,10 @@ export type SiteProps = {
     social: Partial<
         Record<'facebook' | 'instagram' | 'tiktok' | 'linkedin', string>
     >;
+    /** The office entrance's map pin, or null to search for the address. */
+    mapPin: { latitude: number; longitude: number } | null;
+    /** Replacement photographs for thematic areas, keyed by area slug. */
+    thematicImages: Partial<Record<string, { src: string; alt: string }>>;
     /** Whether the Leadership & Team page is shown to visitors. */
     showTeamPage: boolean;
     /** Published added programmes, as links for the Our Work menu. */
@@ -97,6 +101,19 @@ export type TeamSectionGroup = {
     section: string;
     label: string;
     members: TeamMember[];
+};
+
+/** An organisation shown under "Our Partners". */
+export type Partner = {
+    id: number;
+    name: string;
+    logo_url: string | null;
+    website_url: string | null;
+};
+
+export type AdminPartner = Partner & {
+    sort_order: number;
+    is_published: boolean;
 };
 
 export type AdminTeamMember = TeamMember & {

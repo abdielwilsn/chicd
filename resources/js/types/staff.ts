@@ -13,6 +13,12 @@ export type OfficeAttendance = {
     clocked_out_time: string | null;
     clocked_out_within_geofence: boolean | null;
     minutes: number | null;
+    /**
+     * For a session outside an approved location: whether it is still open,
+     * awaiting review, approved (counts) or declined (does not count).
+     */
+    location_review: 'open' | 'awaiting' | 'approved' | 'declined' | null;
+    location_review_note: string | null;
 };
 
 /**
@@ -40,6 +46,7 @@ export type TimesheetTotals = {
     fieldDays: number;
     daysWorked: number;
     flaggedClockings: number;
+    awaitingLocationReview: number;
     openRecords: number;
 };
 
@@ -111,6 +118,8 @@ export type CapturedLocation = {
 
 export type AdminOfficeAttendance = OfficeAttendance & {
     flagged: boolean;
+    location_reviewed_by?: string | null;
+    location_reviewed_on: string | null;
     clock_in_location: CapturedLocation;
     clock_out_location: CapturedLocation | null;
     edit: { clocked_in_at: string; clocked_out_at: string | null };
@@ -160,6 +169,8 @@ export type AdminStaffMember = {
     employment_type: string | null;
     employment_type_label: string | null;
     employment_started_on: string | null;
+    staff_category: string | null;
+    staff_category_label: string | null;
     role: UserRoleValue;
     role_label: string;
     permissions: string[];
@@ -167,6 +178,8 @@ export type AdminStaffMember = {
     weekly_schedule: WeeklySchedule;
     schedule_exceptions?: ScheduleException[];
     is_current_user: boolean;
+    /** An Owner or Chief Admin account the signed-in administrator cannot change. */
+    is_protected: boolean;
     has_two_factor: boolean;
     added_on: string | null;
     is_active: boolean;
@@ -174,6 +187,24 @@ export type AdminStaffMember = {
     deactivated_by?: string | null;
     /** Left out for administrators who may not see salaries. */
     monthly_salary?: number | null;
+    /** How each deduction applies; left out for administrators who may not see salaries. */
+    deductions?: StaffDeductionSetup[];
+};
+
+/** How one deduction applies to a staff member. */
+export type StaffDeductionSetup = {
+    deduction_type_id: number;
+    method: 'not_applicable' | 'percentage' | 'fixed';
+    /** The rate in percent or the amount in naira; null when not applicable. */
+    value: string | null;
+};
+
+/** A kind of deduction from pay. */
+export type DeductionType = {
+    id: number;
+    name: string;
+    /** PAYE, pension, NHF and health insurance: set up for everyone, never removed. */
+    is_statutory: boolean;
 };
 
 /** Working hours keyed by ISO day (1 = Monday); null for a day off. */
@@ -338,7 +369,11 @@ export type PayrollRow = {
     adjustment: number | null;
     adjustmentLabel: string | null;
     adjustmentNote: string | null;
-    approvedPay: string | null;
+    /** The salary with the attendance adjustment, before deductions. */
+    grossPay: string | null;
+    deductions: { name: string; basis: string | null; amount: string }[];
+    totalDeductions: string | null;
+    netPay: string | null;
     status: PayrollStatusValue;
     statusLabel: string;
     approvedBy: string | null;
@@ -388,6 +423,7 @@ export type Payslip = {
         jobTitle: string | null;
         department: string | null;
         employmentType: string | null;
+        staffCategory: string | null;
     };
     salary: string;
     adjustment: {
@@ -396,6 +432,11 @@ export type Payslip = {
         isDeduction: boolean;
         note: string | null;
     } | null;
+    /** The salary with the attendance adjustment, before deductions. */
+    grossPay: string;
+    /** Each deduction that applies, on its own line. */
+    deductions: { name: string; basis: string | null; amount: string }[];
+    totalDeductions: string;
     netPay: string;
     attendance: {
         workingDays: number;

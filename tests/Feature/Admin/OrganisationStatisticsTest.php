@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Enums\StaffCategory;
 use App\Enums\StatisticSource;
 use App\Models\OrganisationStatistic;
 use App\Models\Programme;
@@ -8,7 +9,7 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    $this->admin = User::factory()->restrictedAdmin([Permission::ManageStatistics])->create();
+    $this->admin = User::factory()->restrictedAdmin([Permission::ManageStatistics, Permission::PublishWebsite])->create();
 });
 
 test('the home page keeps the figures it showed before they could be edited', function () {
@@ -130,4 +131,54 @@ test('a hidden figure is kept but not shown on the home page', function () {
         ->has('statistics', 4)
         ->where('statistics.0.is_visible', false)
     );
+});
+
+test('the volunteers figure counts active staff portal accounts in the Volunteers category', function () {
+    User::factory()->count(2)->create(['staff_category' => StaffCategory::Volunteers]);
+    User::factory()->create(['staff_category' => StaffCategory::Volunteers, 'deactivated_at' => now()]);
+    User::factory()->create(['staff_category' => StaffCategory::Technical]);
+
+    $this->actingAs($this->admin)->post(route('admin.statistics.store'), [
+        'source' => StatisticSource::Volunteers->value,
+        'unit' => 'volunteers',
+        'label' => 'Volunteers supporting our work',
+    ])->assertSessionHasNoErrors();
+
+    $volunteers = fn ($statistics): ?string => collect($statistics)->firstWhere('unit', 'volunteers')['value'] ?? null;
+
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('statistics', fn ($statistics) => $volunteers($statistics) === '2'));
+
+    User::factory()->create(['staff_category' => StaffCategory::Volunteers]);
+
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('statistics', fn ($statistics) => $volunteers($statistics) === '3'));
+});
+
+test('an administrator who cannot publish adds figures hidden and cannot change live ones', function () {
+    $manager = User::factory()->restrictedAdmin([Permission::ManageStatistics])->create();
+    $live = OrganisationStatistic::factory()->create(['value' => '12', 'label' => 'Communities reached', 'is_visible' => true]);
+
+    $this->actingAs($manager)->post(route('admin.statistics.store'), [
+        'value' => '1,500+',
+        'label' => 'People reached',
+        'is_visible' => true,
+    ])->assertSessionHasNoErrors();
+
+    $added = OrganisationStatistic::query()->where('label', 'People reached')->sole();
+    expect($added->is_visible)->toBeFalse();
+
+    $this->actingAs($manager)->put(route('admin.statistics.update', $added), [
+        'value' => '2,000+',
+        'label' => 'People reached',
+        'is_visible' => true,
+    ])->assertSessionHasNoErrors();
+
+    $added->refresh();
+    expect($added->value)->toBe('2,000+')
+        ->and($added->is_visible)->toBeFalse();
+
+    $this->actingAs($manager)->put(route('admin.statistics.update', $live), ['value' => '99', 'label' => 'Communities reached'])
+        ->assertForbidden();
+    $this->actingAs($manager)->delete(route('admin.statistics.destroy', $live))->assertForbidden();
+
+    expect($live->fresh()->value)->toBe('12');
 });

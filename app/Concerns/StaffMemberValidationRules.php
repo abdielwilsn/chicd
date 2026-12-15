@@ -4,6 +4,7 @@ namespace App\Concerns;
 
 use App\Enums\EmploymentType;
 use App\Enums\Permission;
+use App\Enums\StaffCategory;
 use App\Models\Department;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -43,6 +44,7 @@ trait StaffMemberValidationRules
             'timesheet_reviewer_id' => $colleagueRule,
             'job_title' => ['nullable', 'string', 'max:120'],
             'employment_type' => ['nullable', Rule::enum(EmploymentType::class)],
+            'staff_category' => ['required', Rule::enum(StaffCategory::class)],
             'employment_started_on' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
@@ -63,6 +65,7 @@ trait StaffMemberValidationRules
             'line_manager_id.not_in' => 'A staff member cannot be their own line manager.',
             'supervisor_id.not_in' => 'A staff member cannot be their own supervisor.',
             'timesheet_reviewer_id.not_in' => 'A staff member cannot review their own timesheets.',
+            'staff_category.required' => 'Choose the staff member\'s category.',
         ];
     }
 
@@ -73,7 +76,7 @@ trait StaffMemberValidationRules
      */
     public function staffMemberAttributes(): array
     {
-        $validated = $this->safe()->only(['staff_number', 'department_id', 'line_manager_id', 'supervisor_id', 'timesheet_reviewer_id', 'job_title', 'employment_type', 'employment_started_on']);
+        $validated = $this->safe()->only(['staff_number', 'department_id', 'line_manager_id', 'supervisor_id', 'timesheet_reviewer_id', 'job_title', 'employment_type', 'staff_category', 'employment_started_on']);
 
         return [
             'name' => $this->string('name')->trim()->toString(),

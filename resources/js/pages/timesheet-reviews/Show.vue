@@ -88,7 +88,11 @@ const figures = computed(() => [
     {
         label: 'Days worked',
         value: String(props.totals.daysWorked),
-        detail: `${props.totals.flaggedClockings} outside office area`,
+        detail:
+            `${props.totals.flaggedClockings} outside an approved location` +
+            (props.totals.awaitingLocationReview
+                ? `, ${props.totals.awaitingLocationReview} awaiting review`
+                : ''),
     },
 ]);
 </script>

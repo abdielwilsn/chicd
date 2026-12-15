@@ -27,9 +27,9 @@ class UpdateStaffAccessRequest extends FormRequest
     }
 
     /**
-     * Stop administrators changing their own access, and stop a restricted
-     * administrator who manages permissions from changing a super
-     * administrator, making one, or granting a permission they do not have.
+     * Stop administrators changing their own access, protect the Owner and
+     * Chief Admin accounts from those below them, and stop an administrator
+     * giving a level or a permission they cannot give.
      *
      * @return array<int, callable(Validator): void>
      */
@@ -46,18 +46,18 @@ class UpdateStaffAccessRequest extends FormRequest
                 $administrator = $this->user();
 
                 if ($member->is($administrator)) {
-                    $validator->errors()->add('role', 'You cannot change your own access. Ask another super administrator.');
+                    $validator->errors()->add('role', 'You cannot change your own access. Ask a Chief Admin or the Owner.');
 
                     return;
                 }
 
-                if ($administrator->isSuperAdmin()) {
-                    return;
-                }
-
-                if ($member->isSuperAdmin() || $this->role() === UserRole::SuperAdmin) {
-                    $validator->errors()->add('role', 'Only a super administrator can give or remove complete access.');
-                } elseif (array_diff($this->permissionValues(), $administrator->grantedPermissions()) !== []) {
+                if (($reason = $administrator->protectedAccountReason($member)) !== null) {
+                    $validator->errors()->add('role', $reason);
+                } elseif (! in_array($this->role(), $administrator->assignableRoles(), true)) {
+                    $validator->errors()->add('role', $this->role() === UserRole::Owner
+                        ? 'Only an Owner can make someone an Owner.'
+                        : 'Only a Chief Admin or the Owner can give full access.');
+                } elseif (! $administrator->hasFullAccess() && array_diff($this->permissionValues() ?? [], $administrator->grantedPermissions()) !== []) {
                     $validator->errors()->add('permissions', 'You can only give permissions that you have yourself.');
                 }
             },
@@ -73,8 +73,8 @@ class UpdateStaffAccessRequest extends FormRequest
     }
 
     /**
-     * The ticked permissions with the ones they imply. Only restricted
-     * administrators keep a list; the other levels do not use one.
+     * The ticked permissions with the ones they imply. Only administrators
+     * without full access keep a list; the other levels do not use one.
      *
      * @return list<string>|null
      */

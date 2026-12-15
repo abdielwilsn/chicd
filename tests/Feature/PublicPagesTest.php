@@ -72,3 +72,20 @@ test('published added programmes are shared in order for the Our Work menu', fun
         ->where('site.programmes.1.image.alt', $second->image_alt)
     );
 });
+
+test('a programme published in the admin area appears under Our Work and on the home page from the same entry', function () {
+    $programme = Programme::factory()->create(['name' => 'Clean Water Initiative']);
+    Programme::factory()->unpublished()->create(['name' => 'Draft Programme']);
+
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
+        ->has('programmes', 1)
+        ->where('programmes.0.id', $programme->id)
+        ->where('programmes.0.name', 'Clean Water Initiative')
+    );
+
+    $this->get(route('work.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('programmes', 1)
+        ->where('programmes.0.id', $programme->id)
+        ->where('programmes.0.name', 'Clean Water Initiative')
+    );
+});

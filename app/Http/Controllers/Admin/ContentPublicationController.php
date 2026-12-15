@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePublicationStateRequest;
 use App\Models\MediaItem;
 use App\Models\Opportunity;
+use App\Models\Partner;
 use App\Models\Post;
 use App\Models\Programme;
 use App\Models\Publication;
@@ -29,6 +30,7 @@ class ContentPublicationController extends Controller
         'opportunities' => [Opportunity::class, Permission::EditWebsite],
         'team' => [TeamMember::class, Permission::EditWebsite],
         'gallery' => [MediaItem::class, Permission::EditWebsite],
+        'partners' => [Partner::class, Permission::EditWebsite],
         'programmes' => [Programme::class, Permission::ManageProgrammes],
     ];
 
@@ -43,7 +45,7 @@ class ContentPublicationController extends Controller
 
         abort_unless($request->user()->hasPermission($permission), 403);
 
-        /** @var Post|Publication|Opportunity|TeamMember|MediaItem|Programme $content */
+        /** @var Post|Publication|Opportunity|TeamMember|MediaItem|Partner|Programme $content */
         $content = $modelClass::query()->findOrFail($id);
         $shouldPublish = $request->boolean('is_published');
 

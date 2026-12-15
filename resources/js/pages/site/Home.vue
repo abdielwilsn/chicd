@@ -2,6 +2,7 @@
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import NewsletterForm from '@/components/site/NewsletterForm.vue';
+import PartnerLogos from '@/components/site/PartnerLogos.vue';
 import PlusList from '@/components/site/PlusList.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
@@ -12,10 +13,10 @@ import ThematicHeroCarousel from '@/components/site/ThematicHeroCarousel.vue';
 import FeatureSplit from '@/components/site/FeatureSplit.vue';
 import HeroMedia from '@/components/site/HeroMedia.vue';
 import ProgrammeFeature from '@/components/site/ProgrammeFeature.vue';
+import { useThematicAreas } from '@/composables/useThematicAreas';
 import {
     programmes as flagshipProgrammes,
     siteImages,
-    thematicAreas,
 } from '@/lib/siteContent';
 import { donate } from '@/routes';
 import about from '@/routes/about';
@@ -27,6 +28,7 @@ import type {
     FlagshipCovers,
     MediaItem,
     OrganisationStatistic,
+    Partner,
 } from '@/types';
 
 const props = defineProps<{
@@ -38,6 +40,8 @@ const props = defineProps<{
     flagshipCovers: FlagshipCovers;
     /** Programmes added after the flagship ones. */
     programmes: AddedProgramme[];
+    /** The partners published in the admin area. */
+    partners: Partner[];
 }>();
 
 const page = usePage();
@@ -73,6 +77,9 @@ const partnerTypes = [
     'Foundations',
     'Development partners',
 ];
+
+/** The thematic areas, with any photograph replaced in the admin area. */
+const thematicAreas = useThematicAreas();
 
 /** The flagship programmes, with any main photograph chosen in the gallery. */
 const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({
@@ -451,7 +458,9 @@ const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({
         </section>
 
         <!-- 6. Our Approach -->
-        <section class="border-y border-stone-200 bg-white py-20 text-brand-900 sm:py-24">
+        <section
+            class="border-y border-stone-200 bg-white py-20 text-brand-900 sm:py-24"
+        >
             <div class="site-container">
                 <SectionIntro
                     eyebrow="Our Approach"
@@ -556,6 +565,23 @@ const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({
                         image-class="aspect-[5/4]"
                     />
                 </div>
+            </div>
+        </section>
+
+        <!-- 7a. Our Partners, once any are published. -->
+        <section
+            v-if="partners.length"
+            class="border-t border-stone-200 bg-white py-16 sm:py-20"
+            aria-labelledby="our-partners"
+        >
+            <div class="site-container">
+                <h2
+                    id="our-partners"
+                    class="font-display text-[1rem] font-bold tracking-[0.14em] text-brand-700 uppercase"
+                >
+                    Our Partners
+                </h2>
+                <PartnerLogos :partners="partners" class="mt-8" />
             </div>
         </section>
 

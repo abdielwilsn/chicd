@@ -27,6 +27,8 @@ defineOptions({
 
 const props = defineProps<{
     today: string;
+    /** The category the staff member was placed in when they were added. */
+    staffCategory: string | null;
     openOfficeAttendance: OfficeAttendance | null;
     openFieldActivity: FieldActivity | null;
     officeAttendances: OfficeAttendance[];
@@ -68,6 +70,10 @@ const modes = computed<
     <div>
         <PortalPageHeader title="Today">
             <p>{{ today }}</p>
+            <p v-if="staffCategory" class="mt-1">
+                Staff category:
+                <span class="font-semibold">{{ staffCategory }}</span>
+            </p>
         </PortalPageHeader>
 
         <div

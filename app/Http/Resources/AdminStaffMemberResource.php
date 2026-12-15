@@ -2,7 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\DeductionMethod;
 use App\Enums\Permission;
+use App\Models\StaffDeduction;
 use App\Models\User;
 use App\Models\WorkScheduleException;
 use Illuminate\Http\Request;
@@ -39,6 +41,8 @@ class AdminStaffMemberResource extends JsonResource
             'employment_type' => $this->employment_type?->value,
             'employment_type_label' => $this->employment_type?->label(),
             'employment_started_on' => $this->employment_started_on?->toDateString(),
+            'staff_category' => $this->staff_category?->value,
+            'staff_category_label' => $this->staff_category?->label(),
             'role' => $this->role->value,
             'role_label' => $this->role->label(),
             'permissions' => $this->grantedPermissions(),
@@ -52,12 +56,25 @@ class AdminStaffMemberResource extends JsonResource
                 'note' => $exception->note,
             ])->values()),
             'is_current_user' => $this->resource->is($request->user()),
+            'is_protected' => ! $request->user()->canManageAccountOf($this->resource),
             'has_two_factor' => $this->two_factor_confirmed_at !== null,
             'added_on' => $this->created_at?->setTimezone(config('chicd.timezone'))->format('j M Y'),
             'is_active' => $this->isActive(),
             'monthly_salary' => $this->when(
                 $request->user()->hasPermission(Permission::ViewSalaries),
                 fn () => $this->monthly_salary === null ? null : $this->monthly_salary / 100,
+            ),
+            'deductions' => $this->when(
+                $request->user()->hasPermission(Permission::ViewSalaries) && $this->resource->relationLoaded('staffDeductions'),
+                fn () => $this->staffDeductions->map(fn (StaffDeduction $deduction): array => [
+                    'deduction_type_id' => $deduction->deduction_type_id,
+                    'method' => $deduction->method->value,
+                    'value' => match ($deduction->method) {
+                        DeductionMethod::Percentage => rtrim(rtrim((string) $deduction->rate, '0'), '.'),
+                        DeductionMethod::Fixed => $deduction->amount === null ? null : (string) ($deduction->amount / 100),
+                        DeductionMethod::NotApplicable => null,
+                    },
+                ])->values(),
             ),
             'deactivated_on' => $this->deactivated_at?->setTimezone(config('chicd.timezone'))->format('j M Y'),
             'deactivated_by' => $this->whenLoaded('deactivatedBy', fn () => $this->deactivatedBy?->name),

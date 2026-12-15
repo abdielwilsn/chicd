@@ -2,13 +2,17 @@
 
 use App\Http\Controllers\Admin\AttendanceOverviewController;
 use App\Http\Controllers\Admin\AttendanceRecordController;
+use App\Http\Controllers\Admin\AttendanceReportController;
 use App\Http\Controllers\Admin\ContentPublicationController;
 use App\Http\Controllers\Admin\CorrectionRequestController as AdminCorrectionRequestController;
+use App\Http\Controllers\Admin\DeductionTypeController;
 use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\DonationController as AdminDonationController;
+use App\Http\Controllers\Admin\HomepagePhotoController;
 use App\Http\Controllers\Admin\MediaItemController as AdminMediaItemController;
 use App\Http\Controllers\Admin\OpportunityController as AdminOpportunityController;
 use App\Http\Controllers\Admin\OrganisationStatisticController;
+use App\Http\Controllers\Admin\PartnerController as AdminPartnerController;
 use App\Http\Controllers\Admin\PayrollController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Admin\ProgrammeController as AdminProgrammeController;
@@ -33,10 +37,12 @@ use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadershipController;
 use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\LocationReviewController;
 use App\Http\Controllers\NewsletterSubscriptionController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OfficeAttendanceController;
 use App\Http\Controllers\OpportunityController;
+use App\Http\Controllers\PartnershipsController;
 use App\Http\Controllers\PayslipController;
 use App\Http\Controllers\PaystackWebhookController;
 use App\Http\Controllers\PostController;
@@ -80,7 +86,7 @@ Route::prefix('resources')->name('resources.')->group(function () {
 
 Route::prefix('get-involved')->name('get-involved.')->group(function () {
     Route::inertia('/', 'site/involved/Index')->name('index');
-    Route::inertia('partnerships', 'site/involved/Partnerships')->name('partnerships');
+    Route::get('partnerships', PartnershipsController::class)->name('partnerships');
     Route::get('volunteer', [OpportunityController::class, 'volunteer'])->name('volunteer');
     Route::get('opportunities', [OpportunityController::class, 'index'])->name('opportunities');
     Route::get('opportunities/{opportunity:slug}', [OpportunityController::class, 'show'])->name('opportunity');
@@ -118,6 +124,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('my-attendance', [AttendanceHistoryController::class, 'index'])->name('attendance.index');
+
+    Route::get('location-reviews', [LocationReviewController::class, 'index'])->name('location-reviews.index');
+    Route::patch('location-reviews/{officeAttendance}', [LocationReviewController::class, 'update'])
+        ->middleware('throttle:60,1')
+        ->name('location-reviews.update');
 
     Route::post('office-attendances', [OfficeAttendanceController::class, 'store'])->name('office-attendances.store');
     Route::patch('office-attendances/{officeAttendance}', [OfficeAttendanceController::class, 'update'])
@@ -212,10 +223,16 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
         Route::patch('field-activities/{fieldActivity}', [AttendanceRecordController::class, 'updateFieldActivity'])->name('field-activities.update');
 
         Route::get('corrections', [AdminCorrectionRequestController::class, 'index'])->name('corrections.index');
+
+        Route::get('attendance-reports', [AttendanceReportController::class, 'index'])->name('attendance-reports.index');
         Route::patch('corrections/{correctionRequest}', [AdminCorrectionRequestController::class, 'update'])->name('corrections.update');
     });
 
     Route::middleware(['can:attendance.review', 'can:reports.download'])->group(function () {
+        Route::get('attendance-reports/{user}/report.{format}', [AttendanceReportController::class, 'download'])
+            ->where('format', 'pdf|csv')
+            ->middleware('can:access-staff-member,user')
+            ->name('attendance-reports.download');
         Route::get('timesheets/{month}/consolidated.{format}', [TimesheetController::class, 'consolidated'])
             ->where(['month' => '\d{4}-\d{2}', 'format' => 'pdf|csv'])
             ->name('timesheets.consolidated');
@@ -248,6 +265,11 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
     });
 
     Route::get('payroll', [PayrollController::class, 'index'])->middleware('can:salaries.view')->name('payroll.index');
+    Route::middleware('can:salaries.configure')->group(function () {
+        Route::post('deduction-types', [DeductionTypeController::class, 'store'])->name('deduction-types.store');
+        Route::patch('deduction-types/{deductionType}', [DeductionTypeController::class, 'update'])->name('deduction-types.update');
+        Route::delete('deduction-types/{deductionType}', [DeductionTypeController::class, 'destroy'])->name('deduction-types.destroy');
+    });
     Route::prefix('staff/{user}/payroll/{month}')->where(['month' => '\d{4}-\d{2}'])->middleware('can:access-staff-member,user')->name('payroll.')->group(function () {
         Route::patch('/', [PayrollController::class, 'update'])->middleware('can:payroll.adjustments')->name('update');
         Route::get('payslip.pdf', [PayrollController::class, 'payslip'])->middleware('can:salaries.view')->name('payslip');
@@ -262,12 +284,15 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
     Route::post('staff', [StaffController::class, 'store'])->middleware(['can:staff.manage', 'throttle:20,1'])->name('staff.store');
     Route::middleware('can:access-staff-member,user')->group(function () {
         Route::middleware('can:staff.manage')->group(function () {
-            Route::patch('staff/{user}', [StaffController::class, 'update'])->name('staff.update');
-            Route::post('staff/{user}/password-link', [StaffController::class, 'sendPasswordLink'])
-                ->middleware('throttle:10,1')
-                ->name('staff.password-link');
+            // The Owner's account can only be changed by an Owner, and a Chief Admin's only by a Chief Admin or the Owner.
+            Route::middleware('can:manage-account-of,user')->group(function () {
+                Route::patch('staff/{user}', [StaffController::class, 'update'])->name('staff.update');
+                Route::post('staff/{user}/password-link', [StaffController::class, 'sendPasswordLink'])
+                    ->middleware('throttle:10,1')
+                    ->name('staff.password-link');
+                Route::delete('staff/{user}/deactivation', [StaffController::class, 'reactivate'])->name('staff.reactivate');
+            });
             Route::post('staff/{user}/deactivation', [StaffController::class, 'deactivate'])->name('staff.deactivate');
-            Route::delete('staff/{user}/deactivation', [StaffController::class, 'reactivate'])->name('staff.reactivate');
         });
         Route::put('staff/{user}/salary', [StaffController::class, 'updateSalary'])->middleware('can:salaries.configure')->name('staff.salary');
         Route::put('staff/{user}/access', [StaffAccessController::class, 'update'])->middleware('can:permissions.manage')->name('staff.access');
@@ -294,6 +319,9 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
         Route::put('team/page-visibility', [AdminTeamMemberController::class, 'updatePageVisibility'])->name('team.page-visibility');
         Route::get('website-settings', [WebsiteSettingsController::class, 'edit'])->name('website-settings.edit');
         Route::put('website-settings', [WebsiteSettingsController::class, 'update'])->name('website-settings.update');
+        Route::get('homepage-photos', [HomepagePhotoController::class, 'edit'])->name('homepage-photos.edit');
+        Route::post('homepage-photos/{area}', [HomepagePhotoController::class, 'update'])->name('homepage-photos.update');
+        Route::delete('homepage-photos/{area}', [HomepagePhotoController::class, 'destroy'])->name('homepage-photos.destroy');
     });
 
     Route::middleware('can:website.edit')->group(function () {
@@ -304,6 +332,7 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
         Route::resource('news', AdminPostController::class)->parameters(['news' => 'post'])->except('show');
         Route::put('gallery/order', [AdminMediaItemController::class, 'reorder'])->name('gallery.order');
         Route::resource('gallery', AdminMediaItemController::class)->parameters(['gallery' => 'mediaItem'])->except('show');
+        Route::resource('partners', AdminPartnerController::class)->except('show');
     });
 
     Route::resource('programmes', AdminProgrammeController::class)->middleware('can:programmes.manage')->except('show');

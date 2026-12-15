@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Payroll\CalculatePay;
 use App\Concerns\EncryptsAmounts;
 use App\Enums\PayrollStatus;
 use Carbon\CarbonImmutable;
@@ -19,10 +20,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One staff member's pay for one month. Admins manage it; once it is
  * approved the staff member can see it as a payslip.
  *
- * Amounts are in kobo and encrypted at rest. The monthly salary is copied
- * from the staff member when the pay is approved, so a later pay rise does
- * not change past months. Approved pay is the salary plus the attendance
- * adjustment, which an admin enters (negative for a deduction).
+ * Amounts are in kobo and encrypted at rest. The monthly salary and the
+ * deductions are copied from the staff member's setup when the pay is
+ * approved, so a later change does not alter past months. Gross pay is the
+ * salary plus the attendance adjustment, which an admin enters (negative for
+ * a deduction); net pay is gross pay less the deductions.
+ *
+ * @phpstan-import-type DeductionLine from CalculatePay
  *
  * @property int $id
  * @property int $user_id
@@ -30,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $monthly_salary
  * @property int|null $attendance_adjustment
  * @property string|null $adjustment_note
+ * @property list<DeductionLine>|null $deductions Copied when the pay is approved
  * @property PayrollStatus $status
  * @property int|null $approved_by
  * @property CarbonImmutable|null $approved_at
@@ -54,14 +59,29 @@ class PayrollRecord extends Model
     ];
 
     /**
-     * The amount to pay: the salary plus the attendance adjustment, or null
-     * when no salary is known.
+     * Gross pay: the salary plus the attendance adjustment, or null when no
+     * salary is known.
      */
     public function approvedPay(?int $currentSalary = null): ?int
     {
         $salary = $this->monthly_salary ?? $currentSalary;
 
         return $salary === null ? null : $salary + ($this->attendance_adjustment ?? 0);
+    }
+
+    /**
+     * The salary, adjustment, deductions and net pay copied at approval.
+     * Null for pay that has not been approved.
+     *
+     * @return array{salary: int, adjustment: int, gross: int, deductions: list<DeductionLine>, totalDeductions: int, net: int}|null
+     */
+    public function approvedBreakdown(): ?array
+    {
+        if ($this->monthly_salary === null) {
+            return null;
+        }
+
+        return CalculatePay::breakdown($this->monthly_salary, $this->attendance_adjustment ?? 0, $this->deductions ?? []);
     }
 
     /**
@@ -147,6 +167,7 @@ class PayrollRecord extends Model
         return [
             'month' => 'date',
             'status' => PayrollStatus::class,
+            'deductions' => 'encrypted:array',
             'approved_at' => 'datetime',
             'paid_at' => 'datetime',
         ];

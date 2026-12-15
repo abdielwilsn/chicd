@@ -7,6 +7,7 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import { reactive, watch } from 'vue';
+import DeductionTypesPanel from '@/components/admin/DeductionTypesPanel.vue';
 import InputError from '@/components/InputError.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import PortalPageHeader from '@/components/staff/PortalPageHeader.vue';
@@ -19,8 +20,9 @@ import {
     reopen,
     update,
 } from '@/routes/admin/payroll';
+import { usePermissions } from '@/composables/usePermissions';
 import { show as showTimesheet } from '@/routes/admin/timesheets';
-import type { PayrollRow } from '@/types';
+import type { DeductionType, PayrollRow } from '@/types';
 
 defineOptions({
     layout: {
@@ -35,7 +37,10 @@ const props = defineProps<{
     nextMonth: string | null;
     staff: PayrollRow[];
     totals: { pending: number; approved: number; paid: number };
+    deductionTypes: DeductionType[];
 }>();
+
+const { can } = usePermissions();
 
 type Draft = { adjustment: string; note: string };
 
@@ -88,7 +93,7 @@ const approvePay = (row: PayrollRow): void => {
 const markPaid = (row: PayrollRow): void => {
     if (
         !window.confirm(
-            `Mark ${row.approvedPay} as paid to ${row.name}? This cannot be undone.`,
+            `Mark ${row.netPay} as paid to ${row.name}? This cannot be undone.`,
         )
     ) {
         return;
@@ -150,10 +155,12 @@ const moveBackToPending = (row: PayrollRow): void => {
 
         <div class="portal-container space-y-4 py-8 sm:py-10">
             <p class="text-muted-foreground">
-                Approved pay is the monthly salary plus the attendance
-                adjustment (negative for a deduction). Pay can be approved once
-                the month's timesheet is approved; the salary is then fixed for
-                that month.
+                Gross pay is the monthly salary plus the attendance adjustment
+                (negative for a deduction). Net pay is gross pay less the
+                deductions in each staff member's salary setup. Pay can be
+                approved once the month's timesheet is finalised; the salary and
+                deductions are then fixed for that month, and the payslip
+                appears under the staff member's payslips.
             </p>
 
             <ul class="divide-y divide-border border-y border-border bg-card">
@@ -198,7 +205,9 @@ const moveBackToPending = (row: PayrollRow): void => {
                     </div>
 
                     <div class="space-y-2">
-                        <dl class="grid grid-cols-3 gap-3 text-[0.95rem]">
+                        <dl
+                            class="grid grid-cols-2 gap-3 text-[0.95rem] sm:grid-cols-4"
+                        >
                             <div>
                                 <dt class="text-muted-foreground">Salary</dt>
                                 <dd class="font-semibold tabular-nums">
@@ -215,13 +224,33 @@ const moveBackToPending = (row: PayrollRow): void => {
                             </div>
                             <div>
                                 <dt class="text-muted-foreground">
-                                    Approved pay
+                                    Deductions
                                 </dt>
                                 <dd class="font-semibold tabular-nums">
-                                    {{ row.approvedPay ?? '—' }}
+                                    {{ row.totalDeductions ?? '—' }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-muted-foreground">Net pay</dt>
+                                <dd class="font-semibold tabular-nums">
+                                    {{ row.netPay ?? '—' }}
                                 </dd>
                             </div>
                         </dl>
+                        <p
+                            v-if="row.deductions.length"
+                            class="text-[0.9rem] text-muted-foreground"
+                        >
+                            <template
+                                v-for="(deduction, index) in row.deductions"
+                                :key="deduction.name"
+                                ><template v-if="index > 0"> · </template
+                                >{{ deduction.name }} {{ deduction.amount
+                                }}<template v-if="deduction.basis">
+                                    ({{ deduction.basis }})</template
+                                ></template
+                            >
+                        </p>
                         <p
                             v-if="
                                 row.adjustmentNote && row.status !== 'pending'
@@ -329,6 +358,12 @@ const moveBackToPending = (row: PayrollRow): void => {
                     </div>
                 </li>
             </ul>
+
+            <DeductionTypesPanel
+                v-if="can('salaries.configure')"
+                class="mt-10"
+                :types="deductionTypes"
+            />
         </div>
     </div>
 </template>

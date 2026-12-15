@@ -82,6 +82,10 @@ class AppServiceProvider extends ServiceProvider
             ? Response::allow()
             : Response::denyAsNotFound());
 
+        Gate::define('manage-account-of', fn (User $user, User $member): Response => ($reason = $user->protectedAccountReason($member)) === null
+            ? Response::allow()
+            : Response::deny($reason));
+
         Gate::define('review-timesheets-of', fn (User $user, User $member): Response => $user->isActive() && $user->canReviewTimesheetsOf($member)
             ? Response::allow()
             : Response::deny($member->is($user) ? 'Your own timesheet is reviewed by your reviewing officer.' : 'You do not review this staff member\'s timesheets.'));

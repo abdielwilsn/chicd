@@ -9,13 +9,17 @@ import {
     Clock,
     FileClock,
     Contact,
+    FileSearch,
     Globe,
     HandCoins,
+    Handshake,
     IdCard,
+    ImageUp,
     Images,
     LayoutGrid,
     MapPin,
     Library,
+    MapPinCheck,
     MessageSquareWarning,
     Newspaper,
     Palmtree,
@@ -42,12 +46,15 @@ import {
 import { usePermissions } from '@/composables/usePermissions';
 import { dashboard, home } from '@/routes';
 import { index as staffAttendance } from '@/routes/admin/attendance';
+import { index as attendanceReports } from '@/routes/admin/attendance-reports';
 import { index as attendanceSettings } from '@/routes/admin/attendance-settings';
 import { index as correctionRequests } from '@/routes/admin/corrections';
 import { index as donations } from '@/routes/admin/donations';
 import { index as gallery } from '@/routes/admin/gallery';
+import { edit as homepagePhotos } from '@/routes/admin/homepage-photos';
 import { index as news } from '@/routes/admin/news';
 import { index as opportunities } from '@/routes/admin/opportunities';
+import { index as partners } from '@/routes/admin/partners';
 import { index as payroll } from '@/routes/admin/payroll';
 import { index as programmes } from '@/routes/admin/programmes';
 import { index as publications } from '@/routes/admin/publications';
@@ -58,6 +65,7 @@ import { edit as timesheetSettings } from '@/routes/admin/timesheet-settings';
 import { edit as websiteSettings } from '@/routes/admin/website-settings';
 import { index as myAttendance } from '@/routes/attendance';
 import { index as myLeave } from '@/routes/leave';
+import { index as locationReviews } from '@/routes/location-reviews';
 import { index as notifications } from '@/routes/notifications';
 import { index as myPayslips } from '@/routes/payslips';
 import { index as reviews } from '@/routes/reviews';
@@ -109,6 +117,15 @@ const mainNavItems = computed<NavItem[]>(() => {
         });
     }
 
+    if (auth.reviewsLocations) {
+        items.push({
+            title: 'Clock-ins to review',
+            href: locationReviews(),
+            icon: MapPinCheck,
+            badge: auth.locationReviewsWithMe,
+        });
+    }
+
     items.push({
         title: 'Notifications',
         href: notifications(),
@@ -135,6 +152,12 @@ const allAdminNavItems: NavItem[] = [
         href: staffAttendance(),
         permission: 'attendance.review',
         icon: Users,
+    },
+    {
+        title: 'Attendance reports',
+        href: attendanceReports(),
+        permission: 'attendance.review',
+        icon: FileSearch,
     },
     {
         title: 'Correction requests',
@@ -210,6 +233,18 @@ const allWebsiteNavItems: NavItem[] = [
         href: gallery(),
         permission: 'website.edit',
         icon: Images,
+    },
+    {
+        title: 'Homepage photos',
+        href: homepagePhotos(),
+        permission: 'website.publish',
+        icon: ImageUp,
+    },
+    {
+        title: 'Partners',
+        href: partners(),
+        permission: 'website.edit',
+        icon: Handshake,
     },
     {
         title: 'Statistics',

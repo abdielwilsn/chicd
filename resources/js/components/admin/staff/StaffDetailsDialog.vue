@@ -22,12 +22,15 @@ const props = defineProps<{
     departments: Department[];
     colleagues: Colleague[];
     employmentTypes: Option[];
+    staffCategories: Option[];
     roles: (Option & { description: string })[];
+    /** The levels the signed-in administrator may give. */
+    assignableRoles: string[];
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
 
-const { can, isSuperAdmin } = usePermissions();
+const { can } = usePermissions();
 
 const form = useForm({
     name: '',
@@ -39,6 +42,7 @@ const form = useForm({
     timesheet_reviewer_id: null as number | null,
     job_title: '',
     employment_type: '' as string,
+    staff_category: '' as string,
     employment_started_on: '',
     role: 'staff',
     monthly_salary: '',
@@ -61,6 +65,7 @@ watch(open, (isOpen) => {
         timesheet_reviewer_id: member?.timesheet_reviewer_id ?? null,
         job_title: member?.job_title ?? '',
         employment_type: member?.employment_type ?? '',
+        staff_category: member?.staff_category ?? '',
         employment_started_on: member?.employment_started_on ?? '',
         role: 'staff',
         monthly_salary: '',
@@ -77,12 +82,7 @@ const departmentOptions = computed(() =>
 
 /** Access levels the administrator may give a new account. */
 const roleOptions = computed(() =>
-    props.roles.filter(
-        (role) =>
-            role.value === 'staff' ||
-            (role.value === 'admin' && can('permissions.manage')) ||
-            (role.value === 'super_admin' && isSuperAdmin.value),
-    ),
+    props.roles.filter((role) => props.assignableRoles.includes(role.value)),
 );
 
 const save = (): void => {
@@ -207,6 +207,28 @@ const save = (): void => {
                                 :value="department.id"
                             >
                                 {{ department.name }}
+                            </option>
+                        </select>
+                    </AdminField>
+                    <AdminField
+                        id="staff-category"
+                        label="Staff category"
+                        :error="form.errors.staff_category"
+                    >
+                        <select
+                            id="staff-category"
+                            v-model="form.staff_category"
+                            required
+                            class="portal-input"
+                            :aria-invalid="!!form.errors.staff_category"
+                        >
+                            <option value="" disabled>Choose a category</option>
+                            <option
+                                v-for="category in staffCategories"
+                                :key="category.value"
+                                :value="category.value"
+                            >
+                                {{ category.label }}
                             </option>
                         </select>
                     </AdminField>

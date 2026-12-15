@@ -19,9 +19,20 @@ return [
     'tagline' => 'Innovating for Health, Empowering for Life.',
 
     'contact' => [
-        'email' => env('CHICD_CONTACT_EMAIL', 'info@chicd.org'),
+        'email' => env('CHICD_CONTACT_EMAIL', 'support@chicd.org'),
         'phone' => env('CHICD_CONTACT_PHONE'),
-        'address' => env('CHICD_CONTACT_ADDRESS', 'Uyo, Akwa Ibom State, Nigeria'),
+        'address' => env('CHICD_CONTACT_ADDRESS', "3 Ernest Bassey Street, off Oron Road\nUyo, Akwa Ibom State\nNigeria"),
+    ],
+
+    /*
+    | The office entrance's map pin, used by the Contact page map and its
+    | "Get directions" button. Administrators set it under Contact details;
+    | until a pin is set, the map searches for the address.
+    */
+
+    'map' => [
+        'latitude' => env('CHICD_MAP_LATITUDE'),
+        'longitude' => env('CHICD_MAP_LONGITUDE'),
     ],
 
     'social' => [
@@ -41,9 +52,9 @@ return [
     |
     */
 
-    'enquiries_email' => env('CHICD_ENQUIRIES_EMAIL', env('CHICD_CONTACT_EMAIL', 'info@chicd.org')),
+    'enquiries_email' => env('CHICD_ENQUIRIES_EMAIL', env('CHICD_CONTACT_EMAIL', 'support@chicd.org')),
 
-    'donations_email' => env('CHICD_DONATIONS_EMAIL', env('CHICD_ENQUIRIES_EMAIL', env('CHICD_CONTACT_EMAIL', 'info@chicd.org'))),
+    'donations_email' => env('CHICD_DONATIONS_EMAIL', env('CHICD_ENQUIRIES_EMAIL', env('CHICD_CONTACT_EMAIL', 'support@chicd.org'))),
 
     /*
     |--------------------------------------------------------------------------

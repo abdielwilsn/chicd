@@ -2,6 +2,7 @@
 
 use App\Enums\EmploymentType;
 use App\Enums\Permission;
+use App\Enums\StaffCategory;
 use App\Enums\UserRole;
 use App\Mail\StaffInvitation;
 use App\Models\Department;
@@ -37,11 +38,13 @@ test('an admin adds a staff member, who sets their own password from the emailed
         'name' => 'Ada Okon',
         'email' => 'Ada@Example.com',
         'role' => 'staff',
+        'staff_category' => 'technical',
     ])->assertSessionHasNoErrors()->assertRedirect(route('admin.staff.index'));
 
     $staffMember = User::query()->where('email', 'ada@example.com')->sole();
     expect($staffMember->name)->toBe('Ada Okon')
         ->and($staffMember->role)->toBe(UserRole::Staff)
+        ->and($staffMember->staff_category)->toBe(StaffCategory::Technical)
         ->and($staffMember->hasVerifiedEmail())->toBeTrue();
 
     $setPasswordUrl = null;
@@ -78,10 +81,10 @@ test('a staff member cannot be added twice with the same email address', functio
 
 test('a new account needs a name, email address and permissions', function () {
     $this->actingAs($this->admin)->post(route('admin.staff.store'), [])
-        ->assertSessionHasErrors(['name', 'email', 'role']);
+        ->assertSessionHasErrors(['name', 'email', 'role', 'staff_category' => 'Choose the staff member\'s category.']);
 });
 
-test('a super administrator makes a staff member a restricted administrator with the permissions they need', function () {
+test('a Chief Admin makes a staff member an administrator with the permissions they need', function () {
     $staffMember = User::factory()->create();
 
     $this->actingAs($this->admin)->put(route('admin.staff.access', $staffMember), [
@@ -97,9 +100,9 @@ test('a super administrator makes a staff member a restricted administrator with
 
 test('administrators cannot change their own access', function () {
     $this->actingAs($this->admin)->put(route('admin.staff.access', $this->admin), ['role' => 'staff'])
-        ->assertSessionHasErrors(['role' => 'You cannot change your own access. Ask another super administrator.']);
+        ->assertSessionHasErrors(['role' => 'You cannot change your own access. Ask a Chief Admin or the Owner.']);
 
-    expect($this->admin->refresh()->role)->toBe(UserRole::SuperAdmin);
+    expect($this->admin->refresh()->role)->toBe(UserRole::ChiefAdmin);
 });
 
 test('a restricted administrator who manages permissions can only give permissions they have', function () {
@@ -109,20 +112,20 @@ test('a restricted administrator who manages permissions can only give permissio
     $this->actingAs($manager)->put(route('admin.staff.access', $staffMember), ['role' => 'admin', 'permissions' => ['salaries.view']])
         ->assertSessionHasErrors(['permissions' => 'You can only give permissions that you have yourself.']);
 
-    $this->actingAs($manager)->put(route('admin.staff.access', $staffMember), ['role' => 'super_admin'])
-        ->assertSessionHasErrors(['role' => 'Only a super administrator can give or remove complete access.']);
+    $this->actingAs($manager)->put(route('admin.staff.access', $staffMember), ['role' => 'chief_admin'])
+        ->assertSessionHasErrors(['role' => 'Only a Chief Admin or the Owner can give full access.']);
 
     $this->actingAs($manager)->put(route('admin.staff.access', $this->admin), ['role' => 'staff'])
-        ->assertSessionHasErrors(['role' => 'Only a super administrator can give or remove complete access.']);
+        ->assertSessionHasErrors(['role' => 'Only a Chief Admin or the Owner can change a Chief Admin\'s account.']);
 
     expect($staffMember->refresh()->role)->toBe(UserRole::Staff)
-        ->and($this->admin->refresh()->role)->toBe(UserRole::SuperAdmin);
+        ->and($this->admin->refresh()->role)->toBe(UserRole::ChiefAdmin);
 });
 
 test('staff cannot give themselves administrative access', function () {
     $staffMember = User::factory()->create();
 
-    $this->actingAs($staffMember)->put(route('admin.staff.access', $staffMember), ['role' => 'super_admin'])
+    $this->actingAs($staffMember)->put(route('admin.staff.access', $staffMember), ['role' => 'chief_admin'])
         ->assertForbidden();
 
     expect($staffMember->refresh()->role)->toBe(UserRole::Staff);
@@ -145,6 +148,7 @@ test('an administrator records a staff member\'s staff ID, unit, managers and em
         'timesheet_reviewer_id' => $reviewer->id,
         'job_title' => 'Programme Officer',
         'employment_type' => 'full_time',
+        'staff_category' => 'volunteers',
         'employment_started_on' => '2026-03-02',
     ])->assertSessionHasNoErrors();
 
@@ -155,6 +159,7 @@ test('an administrator records a staff member\'s staff ID, unit, managers and em
         ->and($staffMember->supervisor_id)->toBe($supervisor->id)
         ->and($staffMember->timesheet_reviewer_id)->toBe($reviewer->id)
         ->and($staffMember->employment_type)->toBe(EmploymentType::FullTime)
+        ->and($staffMember->staff_category)->toBe(StaffCategory::Volunteers)
         ->and($staffMember->employment_started_on->toDateString())->toBe('2026-03-02');
 });
 
@@ -191,4 +196,25 @@ test('an admin emails a staff member a new password link', function () {
     $this->actingAs($this->admin)->post(route('admin.staff.password-link', $staffMember))->assertRedirect();
 
     Mail::assertSent(StaffInvitation::class, fn (StaffInvitation $mail) => $mail->hasTo('ada@example.com'));
+});
+
+test('the staff page counts active staff in each category, including volunteers', function () {
+    User::factory()->count(3)->create(['staff_category' => StaffCategory::Volunteers]);
+    User::factory()->create(['staff_category' => StaffCategory::Volunteers, 'deactivated_at' => now()]);
+    User::factory()->create(['staff_category' => StaffCategory::Technical]);
+
+    $this->actingAs($this->admin)->get(route('admin.staff.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('categoryCounts.0', ['value' => 'management', 'label' => 'Management', 'count' => 0])
+        ->where('categoryCounts.1', ['value' => 'technical', 'label' => 'Technical', 'count' => 1])
+        ->where('categoryCounts.4', ['value' => 'volunteers', 'label' => 'Volunteers', 'count' => 3])
+        ->where('categoryCounts.5', ['value' => null, 'label' => 'No category yet', 'count' => 1])
+    );
+});
+
+test('staff see their category on their Today page', function () {
+    $staffMember = User::factory()->create(['staff_category' => StaffCategory::SupportStaff]);
+
+    $this->actingAs($staffMember)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('staffCategory', 'Support Staff')
+    );
 });

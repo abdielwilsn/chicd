@@ -6,6 +6,7 @@ use App\Enums\LeaveStatus;
 use App\Enums\Permission;
 use App\Enums\RequestCategory;
 use App\Models\LeaveRequest;
+use App\Models\OfficeAttendance;
 use App\Models\Programme;
 use App\Models\RequestEvent;
 use App\Models\SiteSetting;
@@ -56,6 +57,11 @@ class HandleInertiaRequests extends Middleware
                 'isReviewer' => fn (): bool => $request->user() !== null && $this->isReviewer($request->user()),
                 'reviewsTimesheets' => fn (): bool => $request->user() !== null
                     && User::query()->timesheetsReviewedBy($request->user())->whereKeyNot($request->user()->id)->exists(),
+                'reviewsLocations' => fn (): bool => $request->user() !== null
+                    && User::query()->locationsReviewedBy($request->user())->exists(),
+                'locationReviewsWithMe' => fn (): int => $request->user()
+                    ? OfficeAttendance::query()->awaitingLocationReview()->whereHas('user', fn ($query) => $query->locationsReviewedBy($request->user()))->count()
+                    : 0,
                 'unreadNotifications' => fn (): int => $request->user()?->unreadNotifications()->count() ?? 0,
             ],
             'site' => [
@@ -63,6 +69,8 @@ class HandleInertiaRequests extends Middleware
                 'shortName' => config('chicd.short_name'),
                 'tagline' => config('chicd.tagline'),
                 'contact' => fn (): array => SiteSetting::contact(),
+                'mapPin' => fn (): ?array => SiteSetting::mapPin(),
+                'thematicImages' => fn (): array => SiteSetting::thematicAreaImages(),
                 'showTeamPage' => fn (): bool => SiteSetting::showsTeamPage(),
                 'social' => array_filter(config('chicd.social')),
                 'programmes' => fn (): array => $this->programmeLinks(),

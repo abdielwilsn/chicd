@@ -1,5 +1,5 @@
 /** The access levels in App\\Enums\\UserRole. */
-export type UserRoleValue = 'staff' | 'admin' | 'super_admin';
+export type UserRoleValue = 'staff' | 'admin' | 'chief_admin' | 'owner';
 
 export type User = {
     id: number;
@@ -24,6 +24,10 @@ export type Auth = {
     isReviewer: boolean;
     /** Whether the user is the reviewing officer for anyone's timesheets. */
     reviewsTimesheets: boolean;
+    /** Whether the user reviews anyone's clock-ins outside an approved location. */
+    reviewsLocations: boolean;
+    /** Flagged clock-ins waiting for the signed-in user's review. */
+    locationReviewsWithMe: number;
     unreadNotifications: number;
 };
 

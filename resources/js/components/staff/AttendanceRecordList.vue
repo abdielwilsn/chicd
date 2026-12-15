@@ -34,6 +34,22 @@ function fieldSummary(activity: FieldActivity): string {
     return `${activity.activity} on ${activity.date}, ${activity.started_time} to ${activity.ended_time ?? 'not ended'}`;
 }
 
+/** Where the review of a flagged session stands, and what it means. */
+function reviewNote(attendance: OfficeAttendance): string | null {
+    switch (attendance.location_review) {
+        case 'awaiting':
+            return 'Awaiting the supervisor’s review: counts towards attendance once approved.';
+        case 'open':
+            return 'The supervisor reviews it after clock-out.';
+        case 'approved':
+            return 'Approved: counts towards attendance.';
+        case 'declined':
+            return `Declined: does not count towards attendance.${attendance.location_review_note ? ` Reason: ${attendance.location_review_note}` : ''}`;
+        default:
+            return null;
+    }
+}
+
 /**
  * Describes which ends of an office session fell outside the geofence.
  */
@@ -42,14 +58,14 @@ function geofenceFlag(attendance: OfficeAttendance): string | null {
     const outOutside = attendance.clocked_out_within_geofence === false;
 
     if (inOutside && outOutside) {
-        return 'Clock-in and clock-out outside the office area';
+        return 'Clock-in and clock-out outside an approved location';
     }
 
     if (inOutside) {
-        return 'Clock-in outside the office area';
+        return 'Clock-in outside an approved location';
     }
 
-    return outOutside ? 'Clock-out outside the office area' : null;
+    return outOutside ? 'Clock-out outside an approved location' : null;
 }
 </script>
 
@@ -90,6 +106,17 @@ function geofenceFlag(attendance: OfficeAttendance): string | null {
                 >
                     <TriangleAlert class="size-4 shrink-0" />
                     {{ geofenceFlag(attendance) }}
+                </p>
+                <p
+                    v-if="reviewNote(attendance)"
+                    class="mt-1 text-[0.9rem]"
+                    :class="
+                        attendance.location_review === 'declined'
+                            ? 'text-destructive'
+                            : 'text-muted-foreground'
+                    "
+                >
+                    {{ reviewNote(attendance) }}
                 </p>
                 <button
                     v-if="correctable"

@@ -15,6 +15,7 @@ beforeEach(function () {
     $this->staff = User::factory()->create(['name' => 'Ada Okon', 'created_at' => '2026-10-01 09:00:00']);
     $this->staff->monthly_salary = 15000000;
     $this->staff->save();
+    markDeductionsNotApplicable($this->staff);
 });
 
 test('staff cannot see payroll', function () {
@@ -42,7 +43,9 @@ test('admins see each staff member\'s salary, adjustment and approved pay with t
         ->where('staff.0.name', 'Ada Okon')
         ->where('staff.0.monthlySalary', '₦150,000.00')
         ->where('staff.0.adjustmentLabel', '-₦5,000.00')
-        ->where('staff.0.approvedPay', '₦145,000.00')
+        ->where('staff.0.grossPay', '₦145,000.00')
+        ->where('staff.0.totalDeductions', '₦0.00')
+        ->where('staff.0.netPay', '₦145,000.00')
         ->where('staff.0.status', 'pending')
         ->where('staff.0.attendance.absentDays', 21)
         ->where('staff.0.approvalBlockers', ['The timesheet for this month is not finalised yet.'])

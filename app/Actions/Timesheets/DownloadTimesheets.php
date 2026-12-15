@@ -135,7 +135,7 @@ class DownloadTimesheets
      * @param  MonthlyTimesheet  $timesheet
      * @return list<TimesheetLine>
      */
-    private function lines(array $timesheet): array
+    public function lines(array $timesheet): array
     {
         $timezone = config('chicd.timezone');
         $lines = [];
@@ -152,7 +152,12 @@ class DownloadTimesheets
                     'start' => $attendance->clocked_in_at->setTimezone($timezone)->format('H:i'),
                     'end' => $attendance->clocked_out_at?->setTimezone($timezone)->format('H:i') ?? 'Not clocked out',
                     'minutes' => BuildMonthlyTimesheet::officeMinutes($attendance),
-                    'flag' => BuildMonthlyTimesheet::isFlagged($attendance) ? 'Outside office area' : '',
+                    'flag' => match ($attendance->locationReviewStatus()) {
+                        'approved' => 'Outside office area (approved)',
+                        'declined' => 'Outside office area (declined, not counted)',
+                        null => '',
+                        default => 'Outside office area (awaiting review, not counted)',
+                    },
                 ];
             }
 

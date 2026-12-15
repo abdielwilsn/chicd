@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Models\SiteSetting;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -28,6 +29,8 @@ test('the contact details need a valid email address', function () {
 });
 
 test('until they are saved, the contact details come from the configuration', function () {
+    SiteSetting::query()->delete();
+    SiteSetting::store([]);
     config(['chicd.contact.address' => 'Uyo, Akwa Ibom State, Nigeria']);
 
     $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page
@@ -41,3 +44,46 @@ test('only administrators who can publish may change the contact details', funct
     $this->actingAs($editor)->get(route('admin.website-settings.edit'))->assertForbidden();
     $this->actingAs($editor)->put(route('admin.website-settings.update'), ['email' => 'x@example.org'])->assertForbidden();
 });
+
+test('the website shows the confirmed office address and support email address', function () {
+    $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page
+        ->where('site.contact.address', "3 Ernest Bassey Street, off Oron Road\nUyo, Akwa Ibom State\nNigeria")
+        ->where('site.contact.email', 'support@chicd.org')
+    );
+});
+
+test('an administrator sets the office entrance pin as Google Maps copies it', function () {
+    $admin = User::factory()->restrictedAdmin([Permission::PublishWebsite])->create();
+
+    $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page->where('site.mapPin', null));
+
+    $this->actingAs($admin)->put(route('admin.website-settings.update'), [
+        'address' => '3 Ernest Bassey Street',
+        'email' => 'support@chicd.org',
+        'map_pin' => ' 5.0213489, 7.9301234 ',
+    ])->assertSessionHasNoErrors();
+
+    $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page
+        ->where('site.mapPin.latitude', 5.0213489)
+        ->where('site.mapPin.longitude', 7.9301234)
+    );
+
+    $this->actingAs($admin)->get(route('admin.website-settings.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('mapPin', '5.0213489, 7.9301234')
+    );
+
+    $this->actingAs($admin)->put(route('admin.website-settings.update'), [
+        'address' => '3 Ernest Bassey Street',
+        'email' => 'support@chicd.org',
+        'map_pin' => '',
+    ])->assertSessionHasNoErrors();
+
+    $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page->where('site.mapPin', null));
+});
+
+test('the office entrance pin must be a latitude and longitude', function (string $pin) {
+    $admin = User::factory()->restrictedAdmin([Permission::PublishWebsite])->create();
+
+    $this->actingAs($admin)->put(route('admin.website-settings.update'), ['map_pin' => $pin])
+        ->assertSessionHasErrors('map_pin');
+})->with(['Ernest Bassey Street', '95.1, 7.9', '5.02', '5.02, 7.93, 1']);

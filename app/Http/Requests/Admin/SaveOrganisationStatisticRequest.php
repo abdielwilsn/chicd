@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\Permission;
 use App\Enums\StatisticSource;
+use App\Models\OrganisationStatistic;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -40,6 +42,22 @@ class SaveOrganisationStatisticRequest extends FormRequest
     }
 
     /**
+     * Whether the figure is shown on the home page. Only administrators who
+     * can publish decide that: for anyone else a new figure stays hidden and
+     * an existing one keeps its setting.
+     */
+    public function isVisible(): bool
+    {
+        if ($this->user()->hasPermission(Permission::PublishWebsite)) {
+            return $this->boolean('is_visible', true);
+        }
+
+        $statistic = $this->route('statistic');
+
+        return $statistic instanceof OrganisationStatistic && $statistic->is_visible;
+    }
+
+    /**
      * The attributes to save.
      *
      * @return array{value: string|null, source: StatisticSource|null, unit: string|null, label: string, sort_order: int, is_visible: bool}
@@ -54,7 +72,7 @@ class SaveOrganisationStatisticRequest extends FormRequest
             'unit' => $this->filled('unit') ? $this->string('unit')->squish()->toString() : null,
             'label' => $this->string('label')->squish()->toString(),
             'sort_order' => $this->integer('sort_order'),
-            'is_visible' => $this->boolean('is_visible', true),
+            'is_visible' => $this->isVisible(),
         ];
     }
 }

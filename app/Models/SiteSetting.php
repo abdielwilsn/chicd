@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\ThematicArea;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * A website setting administrators can change without a developer. Settings
@@ -35,6 +37,17 @@ class SiteSetting extends Model
         'contact_email' => 'email',
         'contact_phone' => 'phone',
     ];
+
+    /**
+     * The office entrance's map pin, as latitude and longitude.
+     */
+    public const string MapPin = 'map_pin';
+
+    /**
+     * Replacement photographs for the thematic areas, keyed by area, each
+     * with its stored path and description.
+     */
+    public const string ThematicAreaImages = 'thematic_area_images';
 
     /**
      * The day of the following month by which reviewing officers submit a
@@ -99,6 +112,53 @@ class SiteSetting extends Model
         }
 
         return $contact;
+    }
+
+    /**
+     * The office entrance's map pin, or null until one is set, when maps fall
+     * back to the address.
+     *
+     * @return array{latitude: float, longitude: float}|null
+     */
+    public static function mapPin(): ?array
+    {
+        $pin = self::valueOf(self::MapPin, [
+            'latitude' => config('chicd.map.latitude'),
+            'longitude' => config('chicd.map.longitude'),
+        ]);
+
+        if (! is_array($pin) || ! is_numeric($pin['latitude'] ?? null) || ! is_numeric($pin['longitude'] ?? null)) {
+            return null;
+        }
+
+        return ['latitude' => (float) $pin['latitude'], 'longitude' => (float) $pin['longitude']];
+    }
+
+    /**
+     * The stored replacement photographs for the thematic areas, keyed by
+     * area slug.
+     *
+     * @return array<string, array{path: string, alt: string}>
+     */
+    public static function storedThematicAreaImages(): array
+    {
+        $images = self::valueOf(self::ThematicAreaImages, []);
+
+        return is_array($images) ? array_intersect_key($images, array_flip(array_column(ThematicArea::cases(), 'value'))) : [];
+    }
+
+    /**
+     * The replacement photographs for the thematic areas as the website
+     * shows them, keyed by area slug. Areas without one keep the original.
+     *
+     * @return array<string, array{src: string, alt: string}>
+     */
+    public static function thematicAreaImages(): array
+    {
+        return array_map(fn (array $image): array => [
+            'src' => Storage::disk('public')->url($image['path']),
+            'alt' => $image['alt'],
+        ], self::storedThematicAreaImages());
     }
 
     /**

@@ -3,8 +3,9 @@
 namespace App\Enums;
 
 /**
- * What a restricted administrator may do, ticked one by one by a super
- * administrator. Super administrators have every permission.
+ * What an administrator may do, ticked one by one by the Owner, a Chief
+ * Admin or an administrator who manages permissions. The Owner and Chief
+ * Admins have every permission.
  *
  * Apart from "All units", permissions that touch staff records apply only to
  * staff in the units the administrator belongs to or heads, and to the staff

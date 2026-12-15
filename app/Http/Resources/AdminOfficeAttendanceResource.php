@@ -27,6 +27,8 @@ class AdminOfficeAttendanceResource extends JsonResource
         return [
             ...OfficeAttendanceResource::make($this->resource)->resolve(),
             'flagged' => BuildMonthlyTimesheet::isFlagged($this->resource),
+            'location_reviewed_by' => $this->whenLoaded('locationReviewer', fn () => $this->locationReviewer?->name),
+            'location_reviewed_on' => $this->location_reviewed_at?->setTimezone($timezone)->format('j M Y'),
             'clock_in_location' => [
                 'latitude' => $this->clock_in_latitude,
                 'longitude' => $this->clock_in_longitude,

@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  *
  * Location is captured only at the two moments the staff member presses a
  * button. A point outside the geofence is recorded and flagged, not refused.
+ * A flagged session counts towards attendance only once the staff member's
+ * supervisor, or whoever reviews their timesheets, approves it.
  *
  * @property int $id
  * @property int $user_id
@@ -35,6 +37,10 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property int|null $clock_out_accuracy_metres
  * @property int|null $clock_out_distance_metres
  * @property bool|null $clocked_out_within_geofence
+ * @property bool|null $location_approved Null while a flagged session awaits review
+ * @property int|null $location_reviewed_by
+ * @property CarbonImmutable|null $location_reviewed_at
+ * @property string|null $location_review_note
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -64,6 +70,62 @@ class OfficeAttendance extends Model
     public function isOpen(): bool
     {
         return $this->clocked_out_at === null;
+    }
+
+    /**
+     * Whether either end of the session fell outside the approved location.
+     */
+    public function isFlagged(): bool
+    {
+        return ! $this->clocked_in_within_geofence || $this->clocked_out_within_geofence === false;
+    }
+
+    /**
+     * Whether the session is flagged, clocked out and not yet reviewed. A
+     * session is reviewed once it is over, so both ends can be judged.
+     */
+    public function awaitsLocationReview(): bool
+    {
+        return $this->isFlagged() && ! $this->isOpen() && $this->location_approved === null;
+    }
+
+    /**
+     * Whether the session counts towards attendance: it was within the
+     * approved location, or its flag was resolved by approving it.
+     */
+    public function countsTowardsAttendance(): bool
+    {
+        return ! $this->isFlagged() || $this->location_approved === true;
+    }
+
+    /**
+     * Where the session's location review stands: null when it was not
+     * flagged, otherwise awaiting (or open, before it can be reviewed),
+     * approved or declined.
+     */
+    public function locationReviewStatus(): ?string
+    {
+        return match (true) {
+            ! $this->isFlagged() => null,
+            $this->location_approved === true => 'approved',
+            $this->location_approved === false => 'declined',
+            $this->isOpen() => 'open',
+            default => 'awaiting',
+        };
+    }
+
+    /**
+     * Clocked-out sessions outside the approved location that no one has
+     * reviewed yet.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function awaitingLocationReview(Builder $query): void
+    {
+        $query->whereNotNull('clocked_out_at')
+            ->whereNull('location_approved')
+            ->where(fn (Builder $query) => $query->where('clocked_in_within_geofence', false)->orWhere('clocked_out_within_geofence', false));
     }
 
     /**
@@ -103,6 +165,16 @@ class OfficeAttendance extends Model
     }
 
     /**
+     * Who approved or declined the session's location.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function locationReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'location_reviewed_by');
+    }
+
+    /**
      * The office whose geofence the session was checked against.
      *
      * @return BelongsTo<Office, $this>
@@ -138,6 +210,8 @@ class OfficeAttendance extends Model
             'clock_out_latitude' => 'float',
             'clock_out_longitude' => 'float',
             'clocked_out_within_geofence' => 'boolean',
+            'location_approved' => 'boolean',
+            'location_reviewed_at' => 'datetime',
         ];
     }
 }

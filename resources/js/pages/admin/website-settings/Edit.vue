@@ -20,12 +20,15 @@ const props = defineProps<{
         email: string | null;
         phone: string | null;
     };
+    /** The office entrance's map pin as "latitude, longitude", or empty. */
+    mapPin: string;
 }>();
 
 const form = useForm({
     address: props.contact.address ?? '',
     email: props.contact.email ?? '',
     phone: props.contact.phone ?? '',
+    map_pin: props.mapPin,
 });
 
 const save = (): void => {
@@ -40,7 +43,8 @@ const save = (): void => {
         <PortalPageHeader eyebrow="Admin · Website" title="Contact details">
             <p>
                 CHICD's public contact details, shown in the website footer and
-                on the Contact Us page. Leave a detail empty to hide it.
+                on the Contact Us page, and where the map points. Leave a detail
+                empty to hide it.
             </p>
         </PortalPageHeader>
 
@@ -86,6 +90,23 @@ const save = (): void => {
                             type="tel"
                             maxlength="40"
                             class="portal-input"
+                        />
+                    </AdminField>
+                    <AdminField
+                        id="contact-map-pin"
+                        label="Map pin for the office entrance"
+                        hint="The Contact page map points here, and its Get directions button takes visitors here. In Google Maps, right-click (or press and hold on a phone) exactly on the entrance, then copy the two numbers shown. Leave it empty and the map searches for the address instead."
+                        :error="form.errors.map_pin"
+                    >
+                        <input
+                            id="contact-map-pin"
+                            v-model="form.map_pin"
+                            type="text"
+                            inputmode="decimal"
+                            maxlength="60"
+                            placeholder="For example 5.0377, 7.9128"
+                            class="portal-input"
+                            :aria-invalid="!!form.errors.map_pin"
                         />
                     </AdminField>
                     <div>

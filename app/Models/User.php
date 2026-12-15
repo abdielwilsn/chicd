@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\EncryptsAmounts;
 use App\Enums\EmploymentType;
 use App\Enums\Permission;
+use App\Enums\StaffCategory;
 use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -36,6 +37,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property int|null $timesheet_reviewer_id
  * @property string|null $job_title
  * @property EmploymentType|null $employment_type
+ * @property StaffCategory|null $staff_category
  * @property CarbonImmutable|null $employment_started_on
  * @property UserRole $role
  * @property list<string>|null $permissions
@@ -60,32 +62,88 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use EncryptsAmounts, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
-     * Whether the user is an administrator of either level.
+     * Whether the user is an administrator of any level.
      */
     public function isAdmin(): bool
     {
-        return $this->role === UserRole::Admin || $this->role === UserRole::SuperAdmin;
+        return $this->role !== UserRole::Staff;
     }
 
     /**
-     * Whether the user has complete access to the system.
+     * Whether the user has complete access to the system: the Owner and
+     * Chief Admins.
      */
-    public function isSuperAdmin(): bool
+    public function hasFullAccess(): bool
     {
-        return $this->role === UserRole::SuperAdmin;
+        return $this->role->hasFullAccess();
     }
 
     /**
-     * Whether the user may do something. Super administrators may do
-     * everything; restricted administrators only what they were given.
+     * Whether the user is the Owner.
+     */
+    public function isOwner(): bool
+    {
+        return $this->role === UserRole::Owner;
+    }
+
+    /**
+     * Whether the user may do something. The Owner and Chief Admins may do
+     * everything; other administrators only what they were given.
      */
     public function hasPermission(Permission $permission): bool
     {
         return match ($this->role) {
-            UserRole::SuperAdmin => true,
+            UserRole::Owner, UserRole::ChiefAdmin => true,
             UserRole::Admin => in_array($permission->value, $this->permissions ?? [], true),
             UserRole::Staff => false,
         };
+    }
+
+    /**
+     * The access levels the user may give an account: every level for the
+     * Owner, every level but Owner for a Chief Admin, and Staff or
+     * Administrator for an administrator who manages permissions.
+     *
+     * @return list<UserRole>
+     */
+    public function assignableRoles(): array
+    {
+        return match (true) {
+            $this->isOwner() => UserRole::cases(),
+            $this->hasFullAccess() => [UserRole::Staff, UserRole::Admin, UserRole::ChiefAdmin],
+            $this->hasPermission(Permission::ManagePermissions) => [UserRole::Staff, UserRole::Admin],
+            default => [UserRole::Staff],
+        };
+    }
+
+    /**
+     * Whether the user's level lets them change, disable or demote the
+     * member's account. Only an Owner can change an Owner account, and only
+     * the Owner or a Chief Admin can change a Chief Admin's. Permissions
+     * decide the rest.
+     */
+    public function canManageAccountOf(self $member): bool
+    {
+        return match ($member->role) {
+            UserRole::Owner => $this->isOwner(),
+            UserRole::ChiefAdmin => $this->hasFullAccess(),
+            default => true,
+        };
+    }
+
+    /**
+     * Why the user may not change the member's account, or null when they
+     * may.
+     */
+    public function protectedAccountReason(self $member): ?string
+    {
+        if ($this->canManageAccountOf($member)) {
+            return null;
+        }
+
+        return $member->isOwner()
+            ? 'The Owner account is protected. Only an Owner can change, disable or demote it.'
+            : 'Only a Chief Admin or the Owner can change a Chief Admin\'s account.';
     }
 
     /**
@@ -293,6 +351,47 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Whether this user may approve or decline the member's office sessions
+     * that were flagged for being outside an approved location: as their
+     * supervisor, or as anyone who reviews their timesheets. Nobody reviews
+     * their own.
+     */
+    public function canReviewLocationOf(self $member): bool
+    {
+        if ($member->is($this) || ! $this->isActive()) {
+            return false;
+        }
+
+        return $member->supervisor_id === $this->id || $this->canReviewTimesheetsOf($member);
+    }
+
+    /**
+     * Staff whose flagged office sessions the officer reviews: those they
+     * supervise, those whose timesheets they review, and, for administrators
+     * who review attendance, the staff within their reach.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function locationsReviewedBy(Builder $query, self $officer): void
+    {
+        $query->whereKeyNot($officer->id);
+
+        if ($officer->hasPermission(Permission::ReviewAttendance) && $officer->hasPermission(Permission::AccessAllUnits)) {
+            return;
+        }
+
+        $query->where(function (Builder $query) use ($officer): void {
+            $query->where('supervisor_id', $officer->id)
+                ->orWhere(fn (Builder $query) => $query->timesheetsReviewedBy($officer));
+
+            if ($officer->hasPermission(Permission::ReviewAttendance)) {
+                $query->orWhere(fn (Builder $query) => $query->accessibleBy($officer));
+            }
+        });
+    }
+
+    /**
      * Staff whose timesheets the officer reviews as their reviewing officer.
      *
      * @param  Builder<self>  $query
@@ -376,6 +475,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * How each deduction applies to the staff member. Admins only.
+     *
+     * @return HasMany<StaffDeduction, $this>
+     */
+    public function staffDeductions(): HasMany
+    {
+        return $this->hasMany(StaffDeduction::class);
+    }
+
+    /**
      * Approved work locations assigned to the staff member, besides the
      * locations open to everyone.
      *
@@ -408,6 +517,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'role' => UserRole::class,
             'permissions' => 'array',
             'employment_type' => EmploymentType::class,
+            'staff_category' => StaffCategory::class,
             'employment_started_on' => 'date',
             'work_schedule' => 'array',
             'deactivated_at' => 'datetime',

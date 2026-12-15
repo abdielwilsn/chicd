@@ -25,6 +25,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'today' => $today->format('l j F Y'),
+            'staffCategory' => $user->staff_category?->label(),
             'openOfficeAttendance' => $openOfficeAttendance ? OfficeAttendanceResource::make($openOfficeAttendance)->resolve() : null,
             'openFieldActivity' => $openFieldActivity ? FieldActivityResource::make($openFieldActivity)->resolve() : null,
             'officeAttendances' => OfficeAttendanceResource::collection(

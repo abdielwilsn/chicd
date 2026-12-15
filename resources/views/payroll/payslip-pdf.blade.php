@@ -19,6 +19,7 @@
         .rows tr { border-bottom: 1px solid #dfe6e1; }
         .amount { text-align: right; white-space: nowrap; }
         .pay th { width: auto; }
+        .subtotal td, .subtotal th { font-weight: bold; color: #12241b; }
         .net td, .net th { border-top: 2px solid #1d5c3f; font-weight: bold; font-size: 13px; color: #12241b; padding-top: 8px; }
         .status { display: inline-block; padding: 3px 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; background: #dff1e5; color: #1d5c3f; }
         .note { font-size: 10px; color: #5b6b62; }
@@ -52,6 +53,7 @@
         <tr><th>Job title</th><td>{{ $payslip['employee']['jobTitle'] ?? 'Not recorded' }}</td></tr>
         <tr><th>Department or unit</th><td>{{ $payslip['employee']['department'] ?? 'Not recorded' }}</td></tr>
         <tr><th>Employment type</th><td>{{ $payslip['employee']['employmentType'] ?? 'Not recorded' }}</td></tr>
+        <tr><th>Staff category</th><td>{{ $payslip['employee']['staffCategory'] ?? 'Not recorded' }}</td></tr>
         <tr><th>Pay period</th><td>{{ $payslip['monthLabel'] }}</td></tr>
     </table>
 
@@ -68,6 +70,27 @@
                 </th>
                 <td class="amount">{{ $payslip['adjustment']['isDeduction'] ? '−' : '+' }} {{ $payslip['adjustment']['amount'] }}</td>
             </tr>
+        @endif
+        <tr class="subtotal"><th>Gross pay</th><td class="amount">{{ $payslip['grossPay'] }}</td></tr>
+    </table>
+
+    <h2>Deductions</h2>
+    <table class="rows pay">
+        @forelse ($payslip['deductions'] as $deduction)
+            <tr>
+                <th>
+                    {{ $deduction['name'] }}
+                    @if ($deduction['basis'])
+                        <div class="note">{{ $deduction['basis'] }}</div>
+                    @endif
+                </th>
+                <td class="amount">− {{ $deduction['amount'] }}</td>
+            </tr>
+        @empty
+            <tr><th>No deductions apply</th><td class="amount">{{ $payslip['totalDeductions'] }}</td></tr>
+        @endforelse
+        @if ($payslip['deductions'] !== [])
+            <tr class="subtotal"><th>Total deductions</th><td class="amount">− {{ $payslip['totalDeductions'] }}</td></tr>
         @endif
         <tr class="net"><th>Net pay</th><td class="amount">{{ $payslip['netPay'] }}</td></tr>
     </table>

@@ -14,10 +14,11 @@ use Illuminate\Support\Str;
 
 /**
  * A staff member's payslip for one month, from approved or paid pay: their
- * details, the salary, any attendance adjustment, the net pay and the
- * month's attendance. Used for the payslip page and its PDF.
+ * details, the salary, any attendance adjustment and its reason, each
+ * deduction on its own line, the net pay and the month's attendance. Used
+ * for the payslip page and its PDF.
  *
- * @phpstan-type Payslip array{month: string, monthLabel: string, reference: string, status: string, statusLabel: string, approvedOn: string|null, paidOn: string|null, organisation: array{name: string, address: string|null}, employee: array{name: string, email: string, staffNumber: string|null, jobTitle: string|null, department: string|null, employmentType: string|null}, salary: string, adjustment: array{label: string, amount: string, isDeduction: bool, note: string|null}|null, netPay: string, attendance: array{workingDays: int, daysWorked: int, lateDays: int, absentDays: int, leaveDays: int, holidays: int}}
+ * @phpstan-type Payslip array{month: string, monthLabel: string, reference: string, status: string, statusLabel: string, approvedOn: string|null, paidOn: string|null, organisation: array{name: string, address: string|null}, employee: array{name: string, email: string, staffNumber: string|null, jobTitle: string|null, department: string|null, employmentType: string|null, staffCategory: string|null}, salary: string, adjustment: array{label: string, amount: string, isDeduction: bool, note: string|null}|null, grossPay: string, deductions: list<array{name: string, basis: string|null, amount: string}>, totalDeductions: string, netPay: string, attendance: array{workingDays: int, daysWorked: int, lateDays: int, absentDays: int, leaveDays: int, holidays: int}}
  */
 class BuildPayslip
 {
@@ -34,6 +35,7 @@ class BuildPayslip
         $timesheet = $this->buildTimesheet->handle($user, $month);
         $attendance = $this->summariseAttendance->handle($user, $month, $timesheet);
         $adjustment = $record->attendance_adjustment ?? 0;
+        $pay = $record->approvedBreakdown() ?? CalculatePay::breakdown(0, $adjustment, []);
 
         return [
             'month' => $month->format('Y-m'),
@@ -54,6 +56,7 @@ class BuildPayslip
                 'jobTitle' => $user->job_title,
                 'department' => $user->department?->name,
                 'employmentType' => $user->employment_type?->label(),
+                'staffCategory' => $user->staff_category?->label(),
             ],
             'salary' => self::naira($record->monthly_salary ?? 0),
             'adjustment' => $adjustment === 0 ? null : [
@@ -62,7 +65,14 @@ class BuildPayslip
                 'isDeduction' => $adjustment < 0,
                 'note' => $record->adjustment_note,
             ],
-            'netPay' => self::naira($record->approvedPay() ?? 0),
+            'grossPay' => self::naira($pay['gross']),
+            'deductions' => array_map(fn (array $line): array => [
+                'name' => $line['name'],
+                'basis' => CalculatePay::basis($line),
+                'amount' => self::naira($line['amount']),
+            ], $pay['deductions']),
+            'totalDeductions' => self::naira($pay['totalDeductions']),
+            'netPay' => self::naira($pay['net']),
             'attendance' => [
                 'workingDays' => $attendance['workingDays'],
                 'daysWorked' => $timesheet['totals']['daysWorked'],

@@ -9,9 +9,11 @@ import {
     UserMinus,
     UserPlus,
     UserRoundCheck,
+    Wallet,
 } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import DepartmentsPanel from '@/components/admin/staff/DepartmentsPanel.vue';
+import SalarySetupDialog from '@/components/admin/staff/SalarySetupDialog.vue';
 import StaffAccessDialog from '@/components/admin/staff/StaffAccessDialog.vue';
 import StaffDetailsDialog from '@/components/admin/staff/StaffDetailsDialog.vue';
 import WorkingHoursDialog from '@/components/admin/staff/WorkingHoursDialog.vue';
@@ -24,11 +26,11 @@ import {
     index,
     passwordLink,
     reactivate,
-    salary,
 } from '@/routes/admin/staff';
 import type {
     AdminStaffMember,
     Colleague,
+    DeductionType,
     Department,
     Option,
     PermissionGroup,
@@ -47,10 +49,17 @@ const props = defineProps<{
     departments: Department[];
     colleagues: Colleague[];
     roles: (Option & { description: string })[];
+    assignableRoles: string[];
     employmentTypes: Option[];
+    staffCategories: Option[];
+    /** Active staff in each category, among the staff listed. */
+    categoryCounts: { value: string | null; label: string; count: number }[];
     permissionCatalogue: PermissionGroup[];
     organisationSchedule: WeeklySchedule;
     today: string;
+    /** Empty for administrators who may not see salaries. */
+    deductionTypes: DeductionType[];
+    deductionMethods: Option[];
 }>();
 
 const { can } = usePermissions();
@@ -66,6 +75,7 @@ const selected = computed(
 const isDetailsOpen = ref(false);
 const isAccessOpen = ref(false);
 const isHoursOpen = ref(false);
+const isSalaryOpen = ref(false);
 
 const openDetails = (member: AdminStaffMember | null): void => {
     selectedId.value = member?.id ?? null;
@@ -82,30 +92,27 @@ const openHours = (member: AdminStaffMember): void => {
     isHoursOpen.value = true;
 };
 
-/** The salary being typed for each staff member, in naira, keyed by id. */
-const salaries = reactive<Record<number, string>>({});
-
-watch(
-    () => props.staff,
-    (staff) => {
-        for (const member of staff) {
-            salaries[member.id] =
-                member.monthly_salary === null ||
-                member.monthly_salary === undefined
-                    ? ''
-                    : String(member.monthly_salary);
-        }
-    },
-    { immediate: true },
-);
-
-const saveSalary = (member: AdminStaffMember): void => {
-    router.put(
-        salary.url(member.id),
-        { monthly_salary: salaries[member.id] },
-        { preserveScroll: true },
-    );
+const openSalary = (member: AdminStaffMember): void => {
+    selectedId.value = member.id;
+    isSalaryOpen.value = true;
 };
+
+/** Statutory deductions not yet set up for the staff member, by name. */
+const deductionsMissing = (member: AdminStaffMember): string[] =>
+    props.deductionTypes
+        .filter(
+            (type) =>
+                type.is_statutory &&
+                !member.deductions?.some(
+                    (deduction) => deduction.deduction_type_id === type.id,
+                ),
+        )
+        .map((type) => type.name);
+
+const deductionsApplying = (member: AdminStaffMember): number =>
+    member.deductions?.filter(
+        (deduction) => deduction.method !== 'not_applicable',
+    ).length ?? 0;
 
 const naira = (amount: number | null | undefined): string =>
     amount === null || amount === undefined
@@ -162,6 +169,29 @@ const reactivateAccount = (member: AdminStaffMember): void => {
         </PortalPageHeader>
 
         <div class="portal-container space-y-10 py-8 sm:py-10">
+            <section aria-labelledby="category-counts" class="space-y-3">
+                <h2 id="category-counts" class="site-label dark:text-brand-300">
+                    Staff by category
+                </h2>
+                <ul
+                    class="grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-3 lg:grid-cols-6"
+                >
+                    <li
+                        v-for="category in categoryCounts"
+                        :key="category.value ?? 'none'"
+                        class="bg-card px-4 py-3"
+                    >
+                        <span
+                            class="block font-display text-3xl font-extrabold tabular-nums"
+                            >{{ category.count }}</span
+                        >
+                        <span class="text-[0.95rem] text-muted-foreground">{{
+                            category.label
+                        }}</span>
+                    </li>
+                </ul>
+            </section>
+
             <section class="space-y-3">
                 <h2 class="font-heading text-2xl font-bold">
                     {{ staff.length }}
@@ -229,6 +259,18 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                                         member.department ?? 'No unit'
                                     }}</span>
                                     <span
+                                        class="block"
+                                        :class="
+                                            member.staff_category_label
+                                                ? ''
+                                                : 'text-destructive'
+                                        "
+                                        >{{
+                                            member.staff_category_label ??
+                                            'No staff category yet'
+                                        }}</span
+                                    >
+                                    <span
                                         v-if="member.line_manager"
                                         class="block text-muted-foreground"
                                         >Line manager:
@@ -261,41 +303,48 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                                     v-if="can('salaries.view')"
                                     class="px-4 py-3"
                                 >
-                                    <form
-                                        v-if="can('salaries.configure')"
-                                        class="flex items-center gap-2"
-                                        @submit.prevent="saveSalary(member)"
+                                    <span
+                                        class="block font-semibold tabular-nums"
+                                        >{{
+                                            naira(member.monthly_salary)
+                                        }}</span
                                     >
-                                        <label
-                                            :for="`salary-${member.id}`"
-                                            class="sr-only"
-                                            >Monthly salary for
-                                            {{ member.name }} in naira</label
-                                        >
-                                        <input
-                                            :id="`salary-${member.id}`"
-                                            v-model="salaries[member.id]"
-                                            type="number"
-                                            min="0"
-                                            step="0.01"
-                                            placeholder="Not set"
-                                            class="portal-input w-36 py-2 tabular-nums"
-                                        />
-                                        <button
-                                            type="submit"
-                                            class="font-semibold text-brand-700 hover:underline dark:text-brand-200"
-                                        >
-                                            Save
-                                        </button>
-                                    </form>
-                                    <span v-else class="tabular-nums">{{
-                                        naira(member.monthly_salary)
-                                    }}</span>
+                                    <span
+                                        v-if="deductionsMissing(member).length"
+                                        class="block text-[0.9rem] text-destructive"
+                                        >Not set up:
+                                        {{
+                                            deductionsMissing(member).join(', ')
+                                        }}</span
+                                    >
+                                    <span
+                                        v-else
+                                        class="block text-[0.9rem] text-muted-foreground"
+                                        >{{ deductionsApplying(member) }}
+                                        {{
+                                            deductionsApplying(member) === 1
+                                                ? 'deduction'
+                                                : 'deductions'
+                                        }}</span
+                                    >
+                                    <SiteButton
+                                        v-if="can('salaries.configure')"
+                                        type="button"
+                                        variant="link"
+                                        class="mt-1"
+                                        @click="openSalary(member)"
+                                    >
+                                        <Wallet />
+                                        Salary setup
+                                    </SiteButton>
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex flex-col items-end gap-2">
                                         <SiteButton
-                                            v-if="can('staff.manage')"
+                                            v-if="
+                                                can('staff.manage') &&
+                                                !member.is_protected
+                                            "
                                             type="button"
                                             variant="link"
                                             @click="openDetails(member)"
@@ -306,7 +355,8 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                                         <SiteButton
                                             v-if="
                                                 can('permissions.manage') &&
-                                                !member.is_current_user
+                                                !member.is_current_user &&
+                                                !member.is_protected
                                             "
                                             type="button"
                                             variant="link"
@@ -327,7 +377,8 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                                         <template
                                             v-if="
                                                 can('staff.manage') &&
-                                                !member.is_current_user
+                                                !member.is_current_user &&
+                                                !member.is_protected
                                             "
                                         >
                                             <SiteButton
@@ -351,6 +402,19 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                                                 Deactivate (left CHICD)
                                             </button>
                                         </template>
+                                        <span
+                                            v-if="
+                                                member.is_protected &&
+                                                can('staff.manage')
+                                            "
+                                            class="max-w-[14rem] text-right text-[0.85rem] text-muted-foreground"
+                                        >
+                                            {{
+                                                member.role === 'owner'
+                                                    ? 'Owner account: only an Owner can change it.'
+                                                    : 'Only a Chief Admin or the Owner can change this account.'
+                                            }}
+                                        </span>
                                     </div>
                                 </td>
                             </tr>
@@ -399,7 +463,7 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                             >
                         </div>
                         <SiteButton
-                            v-if="can('staff.manage')"
+                            v-if="can('staff.manage') && !member.is_protected"
                             type="button"
                             variant="link"
                             class="ml-auto"
@@ -419,7 +483,9 @@ const reactivateAccount = (member: AdminStaffMember): void => {
             :departments="departments"
             :colleagues="colleagues"
             :employment-types="employmentTypes"
+            :staff-categories="staffCategories"
             :roles="roles"
+            :assignable-roles="assignableRoles"
         />
         <WorkingHoursDialog
             v-model:open="isHoursOpen"
@@ -427,10 +493,17 @@ const reactivateAccount = (member: AdminStaffMember): void => {
             :organisation-schedule="organisationSchedule"
             :today="today"
         />
+        <SalarySetupDialog
+            v-model:open="isSalaryOpen"
+            :member="selected"
+            :deduction-types="deductionTypes"
+            :deduction-methods="deductionMethods"
+        />
         <StaffAccessDialog
             v-model:open="isAccessOpen"
             :member="selected"
             :roles="roles"
+            :assignable-roles="assignableRoles"
             :catalogue="permissionCatalogue"
         />
     </div>

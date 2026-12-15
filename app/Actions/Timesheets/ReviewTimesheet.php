@@ -35,15 +35,21 @@ class ReviewTimesheet
      *
      * @return list<string>
      */
-    public function approvalBlockers(User $member, CarbonImmutable $month, ?int $openRecords = null, ?int $pendingCorrections = null): array
+    public function approvalBlockers(User $member, CarbonImmutable $month, ?int $openRecords = null, ?int $pendingCorrections = null, ?int $awaitingLocationReview = null): array
     {
-        $openRecords ??= $this->buildTimesheet->handle($member, $month)['totals']['openRecords'];
+        if ($openRecords === null || $awaitingLocationReview === null) {
+            $totals = $this->buildTimesheet->handle($member, $month)['totals'];
+            $openRecords ??= $totals['openRecords'];
+            $awaitingLocationReview ??= $totals['awaitingLocationReview'];
+        }
+
         $pendingCorrections ??= $member->correctionRequests()->pending()->forMonth($month)->count();
 
         return array_values(array_filter([
             $month->addMonth()->isFuture() ? 'The month has not ended yet.' : null,
             $openRecords > 0 ? trans_choice('{1} One record is still open. Correct it with an end time first.|[2,*] :count records are still open. Correct them with end times first.', $openRecords) : null,
             $pendingCorrections > 0 ? trans_choice('{1} One correction request is waiting for a decision.|[2,*] :count correction requests are waiting for a decision.', $pendingCorrections) : null,
+            $awaitingLocationReview > 0 ? trans_choice('{1} One clock-in outside an approved location is waiting for review.|[2,*] :count clock-ins outside an approved location are waiting for review.', $awaitingLocationReview) : null,
         ]));
     }
 

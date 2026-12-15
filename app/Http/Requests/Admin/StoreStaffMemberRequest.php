@@ -15,21 +15,17 @@ class StoreStaffMemberRequest extends FormRequest
 
     /**
      * Get the validation rules that apply to the request. Only administrators
-     * who manage permissions may add another administrator, and only super
-     * administrators may add a super administrator. The salary is in naira
-     * and is only accepted from administrators who configure salaries.
+     * who manage permissions may add another administrator, only a Chief
+     * Admin or the Owner may add a Chief Admin, and only an Owner may add an
+     * Owner. The salary is in naira and is only accepted from administrators
+     * who configure salaries.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         $administrator = $this->user();
-
-        $roles = match (true) {
-            $administrator->isSuperAdmin() => UserRole::cases(),
-            $administrator->hasPermission(Permission::ManagePermissions) => [UserRole::Staff, UserRole::Admin],
-            default => [UserRole::Staff],
-        };
+        $roles = $administrator->assignableRoles();
 
         return [
             ...$this->staffMemberRules($administrator),

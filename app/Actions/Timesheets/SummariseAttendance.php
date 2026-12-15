@@ -69,13 +69,54 @@ class SummariseAttendance
      */
     public function fromRecords(User $user, CarbonImmutable $month, array $timesheet, Collection $approvedLeave, Collection $holidays, Collection $scheduleExceptions): array
     {
+        return $this->forPeriod($user, $month, $month->endOfMonth()->startOfDay(), $timesheet, $approvedLeave, $holidays, $scheduleExceptions);
+    }
+
+    /**
+     * Summarise any run of days, loading the staff member's leave, their
+     * schedule exceptions and the holidays.
+     *
+     * @param  CarbonImmutable  $from  The first day, in organisation time
+     * @param  CarbonImmutable  $to  The last day (included), in organisation time
+     * @param  MonthlyTimesheet  $timesheet  The records for the same days
+     * @return AttendanceSummary
+     */
+    public function handlePeriod(User $user, CarbonImmutable $from, CarbonImmutable $to, array $timesheet): array
+    {
+        return $this->forPeriod(
+            $user,
+            $from,
+            $to,
+            $timesheet,
+            $user->leaveRequests()->approved()->overlapping($from, $to)->get(),
+            self::holidaysBetween($from, $to),
+            self::scheduleExceptionsBetween($from, $to, $user),
+        );
+    }
+
+    /**
+     * Summarise any run of days from leave, holidays and schedule exceptions
+     * already loaded.
+     *
+     * @param  CarbonImmutable  $from  The first day, in organisation time
+     * @param  CarbonImmutable  $to  The last day (included), in organisation time
+     * @param  MonthlyTimesheet  $timesheet
+     * @param  Collection<int, LeaveRequest>  $approvedLeave  The staff member's approved leave
+     * @param  Collection<string, PublicHoliday>  $holidays  Keyed by date (Y-m-d)
+     * @param  Collection<string, WorkScheduleException>  $scheduleExceptions  The staff member's, keyed by date (Y-m-d)
+     * @return AttendanceSummary
+     */
+    public function forPeriod(User $user, CarbonImmutable $from, CarbonImmutable $to, array $timesheet, Collection $approvedLeave, Collection $holidays, Collection $scheduleExceptions): array
+    {
         $timezone = config('chicd.timezone');
         $weeklySchedule = $user->weeklySchedule();
         $graceMinutes = (int) config('chicd.working_hours.grace_minutes');
         $today = now($timezone)->toDateString();
+        $from = $from->startOfDay();
+        $to = $to->startOfDay();
 
-        $firstDay = max($month->toDateString(), $user->created_at?->setTimezone($timezone)->toDateString() ?? $month->toDateString());
-        $lastDay = min($month->endOfMonth()->toDateString(), $user->deactivated_at?->setTimezone($timezone)->toDateString() ?? $month->endOfMonth()->toDateString());
+        $firstDay = max($from->toDateString(), $user->created_at?->setTimezone($timezone)->toDateString() ?? $from->toDateString());
+        $lastDay = min($to->toDateString(), $user->deactivated_at?->setTimezone($timezone)->toDateString() ?? $to->toDateString());
 
         $startedAtByDate = $this->firstStartByDate($timesheet);
         $leaveByDate = $this->leaveTypeByDate($approvedLeave->where('category', '!==', RequestCategory::Permission));
@@ -83,7 +124,7 @@ class SummariseAttendance
 
         $summary = ['workingDays' => 0, 'lateDays' => [], 'absentDays' => [], 'leaveDays' => [], 'holidays' => []];
 
-        for ($day = $month; $day->lessThanOrEqualTo($month->endOfMonth()); $day = $day->addDay()) {
+        for ($day = $from; $day->lessThanOrEqualTo($to); $day = $day->addDay()) {
             $date = $day->toDateString();
             $hours = $this->hoursOn($date, $weeklySchedule[$day->dayOfWeekIso], $scheduleExceptions);
 
@@ -138,10 +179,21 @@ class SummariseAttendance
      */
     public static function scheduleExceptionsIn(CarbonImmutable $month, ?User $user = null): Collection
     {
+        return self::scheduleExceptionsBetween($month, $month->endOfMonth(), $user);
+    }
+
+    /**
+     * Schedule exceptions between two days (both included), for one staff
+     * member or everyone, as scheduleExceptionsIn() returns them.
+     *
+     * @return ($user is null ? Collection<int, Collection<string, WorkScheduleException>> : Collection<string, WorkScheduleException>)
+     */
+    public static function scheduleExceptionsBetween(CarbonImmutable $from, CarbonImmutable $to, ?User $user = null): Collection
+    {
         $exceptions = WorkScheduleException::query()
             ->when($user, fn ($query) => $query->whereBelongsTo($user))
-            ->whereDate('date', '>=', $month->toDateString())
-            ->whereDate('date', '<=', $month->endOfMonth()->toDateString())
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
             ->get();
 
         $byDate = fn (Collection $exceptions): Collection => $exceptions->keyBy(fn (WorkScheduleException $exception): string => $exception->date->toDateString());
@@ -175,9 +227,19 @@ class SummariseAttendance
      */
     public static function holidaysIn(CarbonImmutable $month): Collection
     {
+        return self::holidaysBetween($month, $month->endOfMonth());
+    }
+
+    /**
+     * The public holidays between two days (both included), keyed by date.
+     *
+     * @return Collection<string, PublicHoliday>
+     */
+    public static function holidaysBetween(CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
         return PublicHoliday::query()
-            ->whereDate('date', '>=', $month->toDateString())
-            ->whereDate('date', '<=', $month->endOfMonth()->toDateString())
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
             ->get()
             ->keyBy(fn (PublicHoliday $holiday): string => $holiday->date->toDateString());
     }
@@ -196,7 +258,7 @@ class SummariseAttendance
 
         foreach ($timesheet['days'] as $day) {
             $starts = [
-                ...$day['officeAttendances']->map(fn ($attendance) => $attendance->clocked_in_at)->all(),
+                ...$day['officeAttendances']->filter->countsTowardsAttendance()->map(fn ($attendance) => $attendance->clocked_in_at)->all(),
                 ...$day['fieldActivities']->map(fn ($activity) => $activity->started_at)->all(),
             ];
 

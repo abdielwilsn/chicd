@@ -4,11 +4,18 @@ import { Building2, Handshake, Microscope } from '@lucide/vue';
 import EnquiryForm from '@/components/site/EnquiryForm.vue';
 import FormPanel from '@/components/site/FormPanel.vue';
 import PageHeader from '@/components/site/PageHeader.vue';
+import PartnerLogos from '@/components/site/PartnerLogos.vue';
 import PlusList from '@/components/site/PlusList.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import { siteImages } from '@/lib/siteContent';
 import getInvolved from '@/routes/get-involved';
+import type { Partner } from '@/types';
+
+defineProps<{
+    /** The partners published in the admin area. */
+    partners: Partner[];
+}>();
 
 const partnershipTypes = [
     {
@@ -89,9 +96,10 @@ const subjectOptions = [
                     >
                         <p>
                             CHICD welcomes collaboration with government
-                            agencies, healthcare institutions, academic institutions,
-                            research organisations, individuals, civil society groups,
-                            businesses, foundations and development partners.
+                            agencies, healthcare institutions, academic
+                            institutions, research organisations, individuals,
+                            civil society groups, businesses, foundations and
+                            development partners.
                         </p>
                         <p>
                             We are interested in partnerships that respond to
@@ -111,6 +119,20 @@ const subjectOptions = [
                     </h3>
                     <PlusList :items="opportunities" class="mt-5" />
                 </aside>
+            </div>
+        </section>
+
+        <section
+            v-if="partners.length"
+            id="our-partners"
+            class="scroll-mt-28 border-t border-stone-200 py-20 sm:py-24"
+        >
+            <div class="site-container">
+                <SectionIntro
+                    eyebrow="Our Partners"
+                    title="Organisations we work with"
+                />
+                <PartnerLogos :partners="partners" class="mt-10" />
             </div>
         </section>
 

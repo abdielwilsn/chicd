@@ -14,10 +14,11 @@ use Illuminate\Support\Collection;
  *
  * Office time and field time are totalled separately: how overlapping office
  * and field time count towards hours is a rule CHICD has not set yet. Open
- * records are listed but not counted.
+ * records are listed but not counted. Office sessions flagged for being
+ * outside the approved location are listed but count only once approved.
  *
- * @phpstan-type TimesheetDay array{date: string, label: string, officeAttendances: Collection<int, OfficeAttendance>, fieldActivities: Collection<int, FieldActivity>, officeMinutes: int, fieldMinutes: int}
- * @phpstan-type TimesheetTotals array{officeMinutes: int, fieldMinutes: int, officeDays: int, fieldDays: int, daysWorked: int, flaggedClockings: int, openRecords: int}
+ * @phpstan-type TimesheetDay array{date: string, label: string, officeAttendances: Collection<int, OfficeAttendance>, fieldActivities: Collection<int, FieldActivity>, officeMinutes: int, fieldMinutes: int, worked: bool}
+ * @phpstan-type TimesheetTotals array{officeMinutes: int, fieldMinutes: int, officeDays: int, fieldDays: int, daysWorked: int, flaggedClockings: int, awaitingLocationReview: int, openRecords: int}
  * @phpstan-type MonthlyTimesheet array{month: CarbonImmutable, days: list<TimesheetDay>, totals: TimesheetTotals}
  */
 class BuildMonthlyTimesheet
@@ -30,12 +31,23 @@ class BuildMonthlyTimesheet
      */
     public function handle(User $user, CarbonImmutable $month): array
     {
-        $nextMonth = $month->addMonth();
+        return $this->forPeriod($user, $month, $month->addMonth());
+    }
 
+    /**
+     * Build a timesheet for any run of days, loading the staff member's
+     * records that started in it.
+     *
+     * @param  CarbonImmutable  $from  The first moment, in organisation time
+     * @param  CarbonImmutable  $until  The moment after the last (excluded), in organisation time
+     * @return MonthlyTimesheet
+     */
+    public function forPeriod(User $user, CarbonImmutable $from, CarbonImmutable $until): array
+    {
         return $this->fromRecords(
-            $month,
-            $user->officeAttendances()->startedBetween($month, $nextMonth)->with('office')->oldest('clocked_in_at')->oldest('id')->get(),
-            $user->fieldActivities()->startedBetween($month, $nextMonth)->oldest('started_at')->oldest('id')->get(),
+            $from,
+            $user->officeAttendances()->startedBetween($from, $until)->with('office')->oldest('clocked_in_at')->oldest('id')->get(),
+            $user->fieldActivities()->startedBetween($from, $until)->oldest('started_at')->oldest('id')->get(),
         );
     }
 
@@ -65,17 +77,21 @@ class BuildMonthlyTimesheet
         sort($dates);
 
         $days = [];
+        $officeDays = 0;
         foreach ($dates as $date) {
             $office = collect($officeByDay[$date] ?? []);
             $field = collect($fieldByDay[$date] ?? []);
+            $countedOffice = $office->filter(fn (OfficeAttendance $attendance): bool => $attendance->countsTowardsAttendance());
+            $officeDays += $countedOffice->isNotEmpty() ? 1 : 0;
 
             $days[] = [
                 'date' => $date,
                 'label' => CarbonImmutable::parse($date, $timezone)->format('l j F'),
                 'officeAttendances' => $office,
                 'fieldActivities' => $field,
-                'officeMinutes' => $office->sum(fn (OfficeAttendance $attendance): int => self::officeMinutes($attendance) ?? 0),
+                'officeMinutes' => $countedOffice->sum(fn (OfficeAttendance $attendance): int => self::officeMinutes($attendance) ?? 0),
                 'fieldMinutes' => $field->sum(fn (FieldActivity $activity): int => self::fieldMinutes($activity) ?? 0),
+                'worked' => $countedOffice->isNotEmpty() || $field->isNotEmpty(),
             ];
         }
 
@@ -85,10 +101,11 @@ class BuildMonthlyTimesheet
             'totals' => [
                 'officeMinutes' => array_sum(array_column($days, 'officeMinutes')),
                 'fieldMinutes' => array_sum(array_column($days, 'fieldMinutes')),
-                'officeDays' => count($officeByDay),
+                'officeDays' => $officeDays,
                 'fieldDays' => count($fieldByDay),
-                'daysWorked' => count($days),
-                'flaggedClockings' => $officeAttendances->filter(fn (OfficeAttendance $attendance): bool => self::isFlagged($attendance))->count(),
+                'daysWorked' => count(array_filter($days, fn (array $day): bool => $day['worked'])),
+                'flaggedClockings' => $officeAttendances->filter->isFlagged()->count(),
+                'awaitingLocationReview' => $officeAttendances->filter->awaitsLocationReview()->count(),
                 'openRecords' => $officeAttendances->filter->isOpen()->count() + $fieldActivities->filter->isOpen()->count(),
             ],
         ];
@@ -115,6 +132,6 @@ class BuildMonthlyTimesheet
      */
     public static function isFlagged(OfficeAttendance $attendance): bool
     {
-        return ! $attendance->clocked_in_within_geofence || $attendance->clocked_out_within_geofence === false;
+        return $attendance->isFlagged();
     }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import {
     Building2,
     CalendarX2,
@@ -29,6 +29,7 @@ import {
     show,
     submit,
 } from '@/routes/admin/timesheets';
+import { index as locationReviews } from '@/routes/location-reviews';
 import AttendanceSummaryPanel from '@/components/staff/AttendanceSummaryPanel.vue';
 import type {
     AttendanceSummary,
@@ -77,6 +78,20 @@ defineOptions({
 
 const isApproved = computed(() => props.timesheet.isLocked);
 
+/** Where the review of a session outside an approved location stands. */
+const locationReviewLabel = (attendance: AdminOfficeAttendance): string => {
+    switch (attendance.location_review) {
+        case 'approved':
+            return 'Outside an approved location: approved, counts towards attendance.';
+        case 'declined':
+            return `Outside an approved location: declined, not counted.${attendance.location_review_note ? ` Reason: ${attendance.location_review_note}` : ''}`;
+        case 'open':
+            return 'Outside an approved location: reviewed after clock-out.';
+        default:
+            return 'Outside an approved location: awaiting the supervisor’s review, not counted yet.';
+    }
+};
+
 const actions = computed(() => {
     const target = { user: props.staff.id, month: props.month };
     const isFinalised = props.timesheet.status === 'finalised';
@@ -124,7 +139,11 @@ const figures = computed(() => [
     {
         label: 'Days worked',
         value: String(props.totals.daysWorked),
-        detail: `${props.totals.flaggedClockings} outside office area`,
+        detail:
+            `${props.totals.flaggedClockings} outside an approved location` +
+            (props.totals.awaitingLocationReview
+                ? `, ${props.totals.awaitingLocationReview} awaiting review`
+                : ''),
     },
 ]);
 </script>
@@ -300,6 +319,23 @@ const figures = computed(() => [
                                 attendance.clocked_out_within_geofence
                             "
                         />
+                        <p
+                            v-if="attendance.location_review"
+                            class="text-[0.9rem]"
+                            :class="
+                                attendance.location_review === 'declined'
+                                    ? 'text-destructive'
+                                    : 'text-muted-foreground'
+                            "
+                        >
+                            {{ locationReviewLabel(attendance) }}
+                            <Link
+                                v-if="attendance.location_review === 'awaiting'"
+                                :href="locationReviews()"
+                                class="font-semibold text-brand-700 underline-offset-4 hover:underline dark:text-brand-200"
+                                >Review it</Link
+                            >
+                        </p>
                     </li>
 
                     <li

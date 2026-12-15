@@ -16,9 +16,10 @@ export function usePermissions() {
     const can = (permission: string): boolean =>
         permissions.value.has(permission);
 
-    const isSuperAdmin = computed(
-        () => page.props.auth.user?.role === 'super_admin',
+    /** The Owner and Chief Admins have every permission. */
+    const hasFullAccess = computed(() =>
+        ['owner', 'chief_admin'].includes(page.props.auth.user?.role ?? ''),
     );
 
-    return { can, isSuperAdmin };
+    return { can, hasFullAccess };
 }

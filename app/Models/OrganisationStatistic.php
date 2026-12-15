@@ -69,6 +69,15 @@ class OrganisationStatistic extends Model
     }
 
     /**
+     * Whether visitors see the figure. Like other website content, a figure
+     * that is live can only be changed by administrators who can publish.
+     */
+    public function isPublished(): bool
+    {
+        return $this->is_visible;
+    }
+
+    /**
      * The figure shown: the current count for a counted figure, otherwise
      * the figure entered.
      */

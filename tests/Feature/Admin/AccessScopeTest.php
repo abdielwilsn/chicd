@@ -12,7 +12,7 @@ beforeEach(function () {
     $this->finance = Department::factory()->create(['name' => 'Finance']);
 });
 
-test('super administrators have every permission, staff none, and restricted administrators only what they were given', function () {
+test('the Owner and Chief Admins have every permission, staff none, and other administrators only what they were given', function () {
     $superAdmin = User::factory()->admin()->create();
     $staffMember = User::factory()->create();
     $restricted = User::factory()->restrictedAdmin([Permission::RunPayroll])->create();
@@ -98,7 +98,7 @@ test('only administrators who manage permissions can add another administrator',
     $this->actingAs($administrator)->post(route('admin.staff.store'), [
         'name' => 'Ada Okon',
         'email' => 'ada@example.com',
-        'role' => 'super_admin',
+        'role' => 'chief_admin',
     ])->assertSessionHasErrors(['role' => 'You cannot give a new account this level of access.']);
 });
 

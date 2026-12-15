@@ -9,10 +9,10 @@ import PostCard from '@/components/site/PostCard.vue';
 import ProgrammeFeature from '@/components/site/ProgrammeFeature.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
+import { useThematicAreas } from '@/composables/useThematicAreas';
 import {
     programmes as flagshipProgrammes,
     siteImages,
-    thematicAreas,
 } from '@/lib/siteContent';
 import getInvolved from '@/routes/get-involved';
 import resources from '@/routes/resources';
@@ -26,6 +26,9 @@ const props = defineProps<{
     programmes: AddedProgramme[];
     latestPosts: Post[];
 }>();
+
+/** The thematic areas, with any photograph replaced in the admin area. */
+const thematicAreas = useThematicAreas();
 
 /** The flagship programmes, with any main photograph chosen in the gallery. */
 const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({

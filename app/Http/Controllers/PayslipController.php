@@ -34,7 +34,7 @@ class PayslipController extends Controller
                     'monthLabel' => $record->month->format('F Y'),
                     'status' => $record->status->value,
                     'statusLabel' => $record->status->label(),
-                    'netPay' => BuildPayslip::naira($record->approvedPay() ?? 0),
+                    'netPay' => BuildPayslip::naira($record->approvedBreakdown()['net'] ?? 0),
                     'paidOn' => $record->paid_at?->setTimezone($timezone)->format('j F Y'),
                 ])
                 ->all(),
