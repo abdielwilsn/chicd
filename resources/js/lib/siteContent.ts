@@ -60,6 +60,11 @@ export const siteImages = {
         src: '/images/photos/research.jpg',
         alt: 'A speaker addressing participants at a CHICD event',
     },
+    /** CHICD photo: community conversation, supplied December 2026. */
+    researchArea: {
+        src: '/images/photos/research-community.jpg',
+        alt: 'Two CHICD team members talking with a young woman beside a roadside POS kiosk',
+    },
     /** CHICD photo: SURL school visit (_87A9873). */
     education: {
         src: '/images/photos/education.jpg',
@@ -354,7 +359,7 @@ export const thematicAreas: ThematicArea[] = [
             'We seek to collaborate with researchers, academic institutions, practitioners and development organisations to generate and share knowledge that supports better policies, services and community interventions.',
         ],
         icon: Microscope,
-        image: siteImages.research,
+        image: siteImages.researchArea,
         tone: {
             tile: 'bg-forest-700 text-white',
             text: 'text-forest-700',
