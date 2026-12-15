@@ -167,9 +167,9 @@ const moveBackToPending = (row: PayrollRow): void => {
                 <li
                     v-for="row in staff"
                     :key="row.id"
-                    class="grid gap-4 px-4 py-5 lg:grid-cols-[1fr_1.3fr_auto]"
+                    class="grid gap-x-8 gap-y-4 px-4 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_16rem]"
                 >
-                    <div class="space-y-1">
+                    <div class="min-w-0 space-y-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-heading text-lg font-bold">{{
                                 row.name
@@ -204,13 +204,16 @@ const moveBackToPending = (row: PayrollRow): void => {
                         </p>
                     </div>
 
-                    <div class="space-y-2">
+                    <div class="min-w-0 space-y-2">
+                        <!-- Figures wrap onto a new line rather than overlap. -->
                         <dl
-                            class="grid grid-cols-2 gap-3 text-[0.95rem] sm:grid-cols-4"
+                            class="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3 text-[0.95rem]"
                         >
                             <div>
                                 <dt class="text-muted-foreground">Salary</dt>
-                                <dd class="font-semibold tabular-nums">
+                                <dd
+                                    class="font-semibold whitespace-nowrap tabular-nums"
+                                >
                                     {{ row.monthlySalary ?? 'Not set' }}
                                 </dd>
                             </div>
@@ -218,7 +221,9 @@ const moveBackToPending = (row: PayrollRow): void => {
                                 <dt class="text-muted-foreground">
                                     Adjustment
                                 </dt>
-                                <dd class="font-semibold tabular-nums">
+                                <dd
+                                    class="font-semibold whitespace-nowrap tabular-nums"
+                                >
                                     {{ row.adjustmentLabel ?? '—' }}
                                 </dd>
                             </div>
@@ -226,13 +231,17 @@ const moveBackToPending = (row: PayrollRow): void => {
                                 <dt class="text-muted-foreground">
                                     Deductions
                                 </dt>
-                                <dd class="font-semibold tabular-nums">
+                                <dd
+                                    class="font-semibold whitespace-nowrap tabular-nums"
+                                >
                                     {{ row.totalDeductions ?? '—' }}
                                 </dd>
                             </div>
                             <div>
                                 <dt class="text-muted-foreground">Net pay</dt>
-                                <dd class="font-semibold tabular-nums">
+                                <dd
+                                    class="font-semibold whitespace-nowrap tabular-nums"
+                                >
                                     {{ row.netPay ?? '—' }}
                                 </dd>
                             </div>
@@ -303,7 +312,13 @@ const moveBackToPending = (row: PayrollRow): void => {
                         </form>
                     </div>
 
-                    <div class="flex flex-col items-start gap-2 lg:items-end">
+                    <!--
+                        Below the figures until the screen is wide enough for
+                        a column of its own, so long notes never squeeze them.
+                    -->
+                    <div
+                        class="flex flex-wrap items-start gap-x-5 gap-y-2 md:col-span-2 2xl:col-span-1 2xl:flex-col 2xl:items-end"
+                    >
                         <template v-if="row.status === 'pending'">
                             <SiteButton
                                 type="button"
@@ -315,12 +330,12 @@ const moveBackToPending = (row: PayrollRow): void => {
                             </SiteButton>
                             <ul
                                 v-if="row.approvalBlockers.length"
-                                class="space-y-0.5 text-[0.85rem] text-muted-foreground lg:text-right"
+                                class="min-w-0 flex-1 basis-72 space-y-0.5 text-[0.85rem] text-muted-foreground 2xl:w-full 2xl:flex-none 2xl:basis-auto"
                             >
                                 <li
                                     v-for="blocker in row.approvalBlockers"
                                     :key="blocker"
-                                    class="flex gap-1.5 lg:justify-end"
+                                    class="flex gap-1.5"
                                 >
                                     <TriangleAlert
                                         class="mt-0.5 size-3.5 shrink-0 text-sun-700"
