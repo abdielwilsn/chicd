@@ -47,14 +47,19 @@ return [
     | Notifications
     |--------------------------------------------------------------------------
     |
-    | The inbox that receives website enquiries, volunteer applications and
-    | confidential Safe Housing enquiries.
+    | Website enquiries go to one of two inboxes, by type (see
+    | EnquiryType::isForSupport): general enquiries, complaints and
+    | confidential Safe Housing enquiries to support; partnership, volunteer,
+    | research and donation enquiries to the administrators' inbox, which also
+    | hears about each donation. An empty value falls back to the next one.
     |
     */
 
-    'enquiries_email' => env('CHICD_ENQUIRIES_EMAIL', env('CHICD_CONTACT_EMAIL', 'support@chicd.org')),
+    'support_email' => env('CHICD_SUPPORT_EMAIL') ?: env('CHICD_CONTACT_EMAIL') ?: 'support@chicd.org',
 
-    'donations_email' => env('CHICD_DONATIONS_EMAIL', env('CHICD_ENQUIRIES_EMAIL', env('CHICD_CONTACT_EMAIL', 'support@chicd.org'))),
+    'admin_email' => env('CHICD_ADMIN_EMAIL') ?: env('CHICD_SUPPORT_EMAIL') ?: env('CHICD_CONTACT_EMAIL') ?: 'support@chicd.org',
+
+    'donations_email' => env('CHICD_DONATIONS_EMAIL') ?: env('CHICD_ADMIN_EMAIL') ?: env('CHICD_SUPPORT_EMAIL') ?: env('CHICD_CONTACT_EMAIL') ?: 'support@chicd.org',
 
     /*
     |--------------------------------------------------------------------------

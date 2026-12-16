@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
-    config(['chicd.enquiries_email' => 'enquiries@chicd.test']);
+    config(['chicd.support_email' => 'support@chicd.test', 'chicd.admin_email' => 'admin@chicd.test']);
 });
 
-test('an enquiry is stored and the enquiries inbox is notified', function () {
+test('an enquiry is stored and the support inbox is notified', function () {
     Mail::fake();
 
     $response = $this->from(route('contact'))->post(route('enquiries.store'), [
@@ -32,8 +32,30 @@ test('an enquiry is stored and the enquiries inbox is notified', function () {
         ->and($enquiry->subject)->toBe('Programmes')
         ->and($enquiry->message)->toBe('I would like to learn more about SURL.');
 
-    Mail::assertQueued(EnquiryReceived::class, fn (EnquiryReceived $mail) => $mail->hasTo('enquiries@chicd.test') && $mail->enquiry->is($enquiry));
+    Mail::assertQueued(EnquiryReceived::class, fn (EnquiryReceived $mail) => $mail->hasTo('support@chicd.test') && $mail->enquiry->is($enquiry));
 });
+
+test('each enquiry type goes to the inbox that handles it', function (string $type, string $inbox) {
+    Mail::fake();
+
+    $this->post(route('enquiries.store'), [
+        'type' => $type,
+        'name' => 'Ada Okon',
+        'email' => 'ada@example.com',
+        'message' => 'Hello.',
+    ])->assertSessionHasNoErrors();
+
+    Mail::assertQueuedCount(1);
+    Mail::assertQueued(EnquiryReceived::class, fn (EnquiryReceived $mail) => $mail->hasTo($inbox));
+})->with([
+    'general' => ['general', 'support@chicd.test'],
+    'safe housing' => ['safe_housing', 'support@chicd.test'],
+    'feedback' => ['feedback', 'support@chicd.test'],
+    'partnership' => ['partnership', 'admin@chicd.test'],
+    'volunteer' => ['volunteer', 'admin@chicd.test'],
+    'research' => ['research', 'admin@chicd.test'],
+    'donation' => ['donation', 'admin@chicd.test'],
+]);
 
 test('personal details and the message are encrypted at rest', function () {
     Mail::fake();

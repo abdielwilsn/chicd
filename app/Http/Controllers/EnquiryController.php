@@ -11,13 +11,16 @@ use Illuminate\Support\Facades\Mail;
 class EnquiryController extends Controller
 {
     /**
-     * Store an enquiry sent from a public website form and notify CHICD.
+     * Store an enquiry sent from a public website form and notify the inbox
+     * that handles its type.
      */
     public function store(StoreEnquiryRequest $request): RedirectResponse
     {
         $enquiry = Enquiry::create($request->safe()->except('website'));
 
-        Mail::to(config('chicd.enquiries_email'))->queue(new EnquiryReceived($enquiry));
+        $inbox = $enquiry->type->isForSupport() ? config('chicd.support_email') : config('chicd.admin_email');
+
+        Mail::to($inbox)->queue(new EnquiryReceived($enquiry));
 
         return back();
     }
