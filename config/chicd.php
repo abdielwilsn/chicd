@@ -47,19 +47,29 @@ return [
     | Notifications
     |--------------------------------------------------------------------------
     |
-    | Website enquiries go to one of two inboxes, by type (see
-    | EnquiryType::isForSupport): general enquiries, complaints and
-    | confidential Safe Housing enquiries to support; partnership, volunteer,
-    | research and donation enquiries to the administrators' inbox, which also
-    | hears about each donation. An empty value falls back to the next one.
+    | Every website enquiry goes to the support inbox. The donations inbox
+    | hears about each donation and gets donors' replies to their receipts.
     |
     */
 
     'support_email' => env('CHICD_SUPPORT_EMAIL') ?: env('CHICD_CONTACT_EMAIL') ?: 'support@chicd.org',
 
-    'admin_email' => env('CHICD_ADMIN_EMAIL') ?: env('CHICD_SUPPORT_EMAIL') ?: env('CHICD_CONTACT_EMAIL') ?: 'support@chicd.org',
-
     'donations_email' => env('CHICD_DONATIONS_EMAIL') ?: env('CHICD_ADMIN_EMAIL') ?: env('CHICD_SUPPORT_EMAIL') ?: env('CHICD_CONTACT_EMAIL') ?: 'support@chicd.org',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Newsletter
+    |--------------------------------------------------------------------------
+    |
+    | Newsletters go out through their own mail service (the "newsletter"
+    | mailer in config/mail.php), at no more than this many emails an hour.
+    |
+    */
+
+    'newsletter' => [
+        'from' => env('NEWSLETTER_FROM_ADDRESS') ?: env('MAIL_FROM_ADDRESS', 'no-reply@chicd.org'),
+        'per_hour' => (int) env('NEWSLETTER_PER_HOUR', 300),
+    ],
 
     /*
     |--------------------------------------------------------------------------

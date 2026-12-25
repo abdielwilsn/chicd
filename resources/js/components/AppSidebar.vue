@@ -10,6 +10,7 @@ import {
     FileClock,
     FilePenLine,
     ListTree,
+    Mails,
     Contact,
     FileSearch,
     Globe,
@@ -59,6 +60,7 @@ import { index as opportunities } from '@/routes/admin/opportunities';
 import { index as partners } from '@/routes/admin/partners';
 import { index as payroll } from '@/routes/admin/payroll';
 import { edit as menus } from '@/routes/admin/menus';
+import { index as newsletters } from '@/routes/admin/newsletters';
 import { index as pageText } from '@/routes/admin/page-text';
 import { index as programmes } from '@/routes/admin/programmes';
 import { index as publications } from '@/routes/admin/publications';
@@ -231,6 +233,12 @@ const allWebsiteNavItems: NavItem[] = [
         href: news(),
         permission: 'website.edit',
         icon: Newspaper,
+    },
+    {
+        title: 'Newsletter',
+        href: newsletters(),
+        permission: 'website.publish',
+        icon: Mails,
     },
     {
         title: 'Media gallery',

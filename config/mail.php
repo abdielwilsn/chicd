@@ -37,6 +37,18 @@ return [
 
     'mailers' => [
 
+        // Newsletters only. Everyday mail providers do not allow bulk email,
+        // so this needs a service that does. Empty until one is set up.
+        'newsletter' => [
+            'transport' => 'smtp',
+            'scheme' => env('NEWSLETTER_MAIL_SCHEME'),
+            'host' => env('NEWSLETTER_MAIL_HOST'),
+            'port' => env('NEWSLETTER_MAIL_PORT', 587),
+            'username' => env('NEWSLETTER_MAIL_USERNAME'),
+            'password' => env('NEWSLETTER_MAIL_PASSWORD'),
+            'timeout' => 10,
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

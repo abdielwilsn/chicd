@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-        $middleware->preventRequestForgery(except: ['webhooks/paystack']);
+        $middleware->preventRequestForgery(except: ['webhooks/paystack', 'newsletter/unsubscribe/*']);
 
         $middleware->web(append: [
             EnsureAccountIsActive::class,

@@ -12,6 +12,7 @@ import {
     Wallet,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import DeleteStaffDialog from '@/components/admin/staff/DeleteStaffDialog.vue';
 import DepartmentsPanel from '@/components/admin/staff/DepartmentsPanel.vue';
 import SalarySetupDialog from '@/components/admin/staff/SalarySetupDialog.vue';
 import StaffAccessDialog from '@/components/admin/staff/StaffAccessDialog.vue';
@@ -144,6 +145,8 @@ const deactivateAccount = (member: AdminStaffMember): void => {
 
     router.post(deactivate.url(member.id), {}, { preserveScroll: true });
 };
+
+const memberToDelete = ref<AdminStaffMember | null>(null);
 
 const reactivateAccount = (member: AdminStaffMember): void => {
     router.delete(reactivate.url(member.id), { preserveScroll: true });
@@ -472,11 +475,20 @@ const reactivateAccount = (member: AdminStaffMember): void => {
                             <UserRoundCheck />
                             Reactivate
                         </SiteButton>
+                        <button
+                            v-if="can('staff.manage') && !member.is_protected"
+                            type="button"
+                            class="font-semibold text-destructive hover:underline"
+                            @click="memberToDelete = member"
+                        >
+                            Delete permanently
+                        </button>
                     </li>
                 </ul>
             </section>
         </div>
 
+        <DeleteStaffDialog v-model="memberToDelete" />
         <StaffDetailsDialog
             v-model:open="isDetailsOpen"
             :member="selected"

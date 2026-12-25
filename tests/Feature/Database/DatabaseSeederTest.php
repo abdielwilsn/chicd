@@ -17,5 +17,5 @@ test('seeding a local machine creates the test accounts', function () {
 
     $this->seed();
 
-    expect(User::query()->where('email', 'admin@example.com')->exists())->toBeTrue();
+    expect(User::query()->where('email', 'support@chicd.org')->exists())->toBeTrue();
 });

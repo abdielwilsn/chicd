@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
-    config(['chicd.support_email' => 'support@chicd.test', 'chicd.admin_email' => 'admin@chicd.test']);
+    config(['chicd.support_email' => 'support@chicd.test']);
 });
 
 test('an enquiry is stored and the support inbox is notified', function () {
@@ -35,27 +35,19 @@ test('an enquiry is stored and the support inbox is notified', function () {
     Mail::assertQueued(EnquiryReceived::class, fn (EnquiryReceived $mail) => $mail->hasTo('support@chicd.test') && $mail->enquiry->is($enquiry));
 });
 
-test('each enquiry type goes to the inbox that handles it', function (string $type, string $inbox) {
+test('every type of enquiry goes to the support inbox', function (EnquiryType $type) {
     Mail::fake();
 
     $this->post(route('enquiries.store'), [
-        'type' => $type,
+        'type' => $type->value,
         'name' => 'Ada Okon',
         'email' => 'ada@example.com',
         'message' => 'Hello.',
     ])->assertSessionHasNoErrors();
 
     Mail::assertQueuedCount(1);
-    Mail::assertQueued(EnquiryReceived::class, fn (EnquiryReceived $mail) => $mail->hasTo($inbox));
-})->with([
-    'general' => ['general', 'support@chicd.test'],
-    'safe housing' => ['safe_housing', 'support@chicd.test'],
-    'feedback' => ['feedback', 'support@chicd.test'],
-    'partnership' => ['partnership', 'admin@chicd.test'],
-    'volunteer' => ['volunteer', 'admin@chicd.test'],
-    'research' => ['research', 'admin@chicd.test'],
-    'donation' => ['donation', 'admin@chicd.test'],
-]);
+    Mail::assertQueued(EnquiryReceived::class, fn (EnquiryReceived $mail) => $mail->hasTo('support@chicd.test'));
+})->with(EnquiryType::cases());
 
 test('personal details and the message are encrypted at rest', function () {
     Mail::fake();

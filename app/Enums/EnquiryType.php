@@ -29,15 +29,6 @@ enum EnquiryType: string
     }
 
     /**
-     * Whether the enquiry goes to the support inbox. Partnership, volunteer,
-     * research and donation enquiries go to the administrators instead.
-     */
-    public function isForSupport(): bool
-    {
-        return in_array($this, [self::General, self::SafeHousing, self::Feedback], true);
-    }
-
-    /**
      * Whether the enquiry contains sensitive personal circumstances.
      */
     public function isConfidential(): bool

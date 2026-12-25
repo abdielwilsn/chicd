@@ -130,9 +130,10 @@ test('the staff list marks the accounts the signed-in administrator cannot chang
     );
 });
 
-test('the only Owner cannot delete their own account', function () {
-    $this->actingAs($this->owner)->delete(route('profile.destroy'), ['password' => 'password'])
-        ->assertSessionHasErrors(['password' => 'You are the only Owner, so your account cannot be deleted. Make someone else an Owner first.']);
+test('a Chief Admin cannot delete an Owner, even a former one', function () {
+    $this->owner->forceFill(['deactivated_at' => now()])->save();
+
+    $this->actingAs($this->chiefAdmin)->delete(route('admin.staff.destroy', $this->owner), ['password' => 'password'])->assertForbidden();
 
     expect($this->owner->fresh())->not->toBeNull();
 });

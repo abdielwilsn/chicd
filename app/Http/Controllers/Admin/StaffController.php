@@ -10,6 +10,7 @@ use App\Enums\Permission;
 use App\Enums\StaffCategory;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\DeleteStaffMemberRequest;
 use App\Http\Requests\Admin\StoreStaffMemberRequest;
 use App\Http\Requests\Admin\UpdateStaffMemberRequest;
 use App\Http\Requests\Admin\UpdateStaffSalaryRequest;
@@ -200,6 +201,25 @@ class StaffController extends Controller
         $deactivateStaffMember->reactivate($user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name can sign in again.', ['name' => $user->name])]);
+
+        return back();
+    }
+
+    /**
+     * Permanently delete a deactivated account with its attendance,
+     * timesheets, requests and payroll. Accounts still in use, and so the
+     * administrator's own, must be deactivated first.
+     */
+    public function destroy(DeleteStaffMemberRequest $request, User $user): RedirectResponse
+    {
+        abort_if($user->isActive(), 409, 'Deactivate this account before deleting it.');
+
+        DB::transaction(function () use ($user): void {
+            $user->notifications()->delete();
+            $user->delete();
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name\'s account and records were deleted.', ['name' => $user->name])]);
 
         return back();
     }

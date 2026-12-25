@@ -12,6 +12,8 @@ use App\Http\Controllers\Admin\DonationSettingsController;
 use App\Http\Controllers\Admin\HomepagePhotoController;
 use App\Http\Controllers\Admin\MediaItemController as AdminMediaItemController;
 use App\Http\Controllers\Admin\MenuController;
+use App\Http\Controllers\Admin\NewsletterController;
+use App\Http\Controllers\Admin\NewsletterSubscriberController;
 use App\Http\Controllers\Admin\OpportunityController as AdminOpportunityController;
 use App\Http\Controllers\Admin\OrganisationHoursController;
 use App\Http\Controllers\Admin\OrganisationStatisticController;
@@ -54,6 +56,7 @@ use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicationController;
 use App\Http\Controllers\RequestCommentController;
 use App\Http\Controllers\RequestReviewController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\TimesheetDownloadController;
 use App\Http\Controllers\TimesheetReviewController;
 use App\Support\PageText;
@@ -115,6 +118,14 @@ Route::middleware('throttle:6,1')->group(function () {
     Route::post('newsletter', [NewsletterSubscriptionController::class, 'store'])->name('newsletter.store');
     Route::post('donations', [DonationController::class, 'store'])->name('donations.store');
 });
+
+// Each subscriber's own signed link. Mail apps post to it directly, so it is also excluded from CSRF protection.
+Route::middleware(['signed:relative', 'throttle:30,1'])->group(function () {
+    Route::get('newsletter/unsubscribe/{subscriber}', [NewsletterSubscriptionController::class, 'confirmUnsubscribe'])->name('newsletter.unsubscribe');
+    Route::post('newsletter/unsubscribe/{subscriber}', [NewsletterSubscriptionController::class, 'unsubscribe']);
+});
+
+Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 
 // Paystack payment events. Excluded from CSRF protection in bootstrap/app.php; the controller checks Paystack's signature instead.
 Route::post('webhooks/paystack', PaystackWebhookController::class)->name('webhooks.paystack');
@@ -299,6 +310,7 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
                     ->middleware('throttle:10,1')
                     ->name('staff.password-link');
                 Route::delete('staff/{user}/deactivation', [StaffController::class, 'reactivate'])->name('staff.reactivate');
+                Route::delete('staff/{user}', [StaffController::class, 'destroy'])->middleware('throttle:10,1')->name('staff.destroy');
             });
             Route::post('staff/{user}/deactivation', [StaffController::class, 'deactivate'])->name('staff.deactivate');
         });
@@ -333,6 +345,12 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
             Route::put('/', [PageTextController::class, 'update'])->name('update');
             Route::delete('/', [PageTextController::class, 'destroy'])->name('destroy');
         });
+        Route::resource('newsletters', NewsletterController::class)->except('show');
+        Route::post('newsletters/{newsletter}/test', [NewsletterController::class, 'test'])->middleware('throttle:10,1')->name('newsletters.test');
+        Route::post('newsletters/{newsletter}/send', [NewsletterController::class, 'send'])->name('newsletters.send');
+        Route::post('newsletters/{newsletter}/retry', [NewsletterController::class, 'retry'])->name('newsletters.retry');
+        Route::get('newsletter-subscribers.csv', [NewsletterSubscriberController::class, 'export'])->name('newsletter-subscribers.export');
+        Route::delete('newsletter-subscribers/{subscriber}', [NewsletterSubscriberController::class, 'destroy'])->name('newsletter-subscribers.destroy');
         Route::get('menus', [MenuController::class, 'edit'])->name('menus.edit');
         Route::put('menus', [MenuController::class, 'update'])->name('menus.update');
         Route::delete('menus', [MenuController::class, 'destroy'])->name('menus.destroy');

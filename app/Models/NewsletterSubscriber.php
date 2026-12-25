@@ -4,9 +4,12 @@ namespace App\Models;
 
 use Database\Factories\NewsletterSubscriberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property int $id
@@ -32,5 +35,24 @@ class NewsletterSubscriber extends Model
         return [
             'unsubscribed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * People who have not unsubscribed.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function subscribed(Builder $query): void
+    {
+        $query->whereNull('unsubscribed_at');
+    }
+
+    /**
+     * The subscriber's own link to unsubscribe, which does not expire.
+     */
+    public function unsubscribeUrl(): string
+    {
+        return url(URL::signedRoute('newsletter.unsubscribe', ['subscriber' => $this->id], absolute: false));
     }
 }
