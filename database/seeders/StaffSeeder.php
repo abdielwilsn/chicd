@@ -15,11 +15,9 @@ class StaffSeeder extends Seeder
     public function run(): void
     {
         $accounts = [
-            ['name' => 'Test Owner', 'email' => 'owner@example.com', 'role' => UserRole::Owner],
-            ['name' => 'Test Admin', 'email' => 'admin@example.com', 'role' => UserRole::ChiefAdmin],
-            ['name' => 'Test User', 'email' => 'test@example.com', 'role' => UserRole::Staff],
-            ['name' => 'Ada Okon', 'email' => 'ada@example.com', 'role' => UserRole::Staff],
-            ['name' => 'Emem Udoh', 'email' => 'emem@example.com', 'role' => UserRole::Staff],
+            ['name' => 'Test Owner', 'email' => 'chicd@gmail.com', 'role' => UserRole::Owner],
+            ['name' => 'Test Admin', 'email' => 'support@chicd.org', 'role' => UserRole::ChiefAdmin],
+
         ];
 
         foreach ($accounts as $account) {
