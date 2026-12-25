@@ -8,10 +8,14 @@ use App\Http\Controllers\Admin\CorrectionRequestController as AdminCorrectionReq
 use App\Http\Controllers\Admin\DeductionTypeController;
 use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\DonationController as AdminDonationController;
+use App\Http\Controllers\Admin\DonationSettingsController;
 use App\Http\Controllers\Admin\HomepagePhotoController;
 use App\Http\Controllers\Admin\MediaItemController as AdminMediaItemController;
+use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\OpportunityController as AdminOpportunityController;
+use App\Http\Controllers\Admin\OrganisationHoursController;
 use App\Http\Controllers\Admin\OrganisationStatisticController;
+use App\Http\Controllers\Admin\PageTextController;
 use App\Http\Controllers\Admin\PartnerController as AdminPartnerController;
 use App\Http\Controllers\Admin\PayrollController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
@@ -52,6 +56,7 @@ use App\Http\Controllers\RequestCommentController;
 use App\Http\Controllers\RequestReviewController;
 use App\Http\Controllers\TimesheetDownloadController;
 use App\Http\Controllers\TimesheetReviewController;
+use App\Support\PageText;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -250,6 +255,9 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
     Route::middleware('can:working-hours.manage')->group(function () {
         Route::post('public-holidays', [PublicHolidayController::class, 'store'])->name('holidays.store');
         Route::delete('public-holidays/{publicHoliday}', [PublicHolidayController::class, 'destroy'])->name('holidays.destroy');
+        Route::post('organisation-hours', [OrganisationHoursController::class, 'store'])->name('organisation-hours.store');
+        Route::delete('organisation-hours/{from}', [OrganisationHoursController::class, 'destroy'])->where('from', '\d{4}-\d{2}-\d{2}')->name('organisation-hours.destroy');
+        Route::put('field-programmes', [OrganisationHoursController::class, 'updateFieldProgrammes'])->name('field-programmes.update');
     });
 
     Route::middleware('can:timesheets.configure')->group(function () {
@@ -319,6 +327,15 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
         Route::put('team/page-visibility', [AdminTeamMemberController::class, 'updatePageVisibility'])->name('team.page-visibility');
         Route::get('website-settings', [WebsiteSettingsController::class, 'edit'])->name('website-settings.edit');
         Route::put('website-settings', [WebsiteSettingsController::class, 'update'])->name('website-settings.update');
+        Route::get('page-text', [PageTextController::class, 'index'])->name('page-text.index');
+        Route::prefix('page-text/{page}')->whereIn('page', array_keys(PageText::pages()))->name('page-text.')->group(function () {
+            Route::get('/', [PageTextController::class, 'edit'])->name('edit');
+            Route::put('/', [PageTextController::class, 'update'])->name('update');
+            Route::delete('/', [PageTextController::class, 'destroy'])->name('destroy');
+        });
+        Route::get('menus', [MenuController::class, 'edit'])->name('menus.edit');
+        Route::put('menus', [MenuController::class, 'update'])->name('menus.update');
+        Route::delete('menus', [MenuController::class, 'destroy'])->name('menus.destroy');
         Route::get('homepage-photos', [HomepagePhotoController::class, 'edit'])->name('homepage-photos.edit');
         Route::post('homepage-photos/{area}', [HomepagePhotoController::class, 'update'])->name('homepage-photos.update');
         Route::delete('homepage-photos/{area}', [HomepagePhotoController::class, 'destroy'])->name('homepage-photos.destroy');
@@ -344,6 +361,7 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])->prefix('admin')->na
 
     Route::middleware('can:donations.manage')->group(function () {
         Route::get('donations', [AdminDonationController::class, 'index'])->name('donations.index');
+        Route::put('donation-settings', [DonationSettingsController::class, 'update'])->name('donation-settings.update');
         Route::get('donations/{month}/donations.csv', [AdminDonationController::class, 'export'])
             ->where('month', '\d{4}-\d{2}')
             ->name('donations.export');

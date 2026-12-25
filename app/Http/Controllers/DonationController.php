@@ -8,6 +8,7 @@ use App\Actions\Donations\StartDonation;
 use App\Enums\DonationFrequency;
 use App\Http\Requests\StoreDonationRequest;
 use App\Models\Donation;
+use App\Models\SiteSetting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,7 @@ class DonationController extends Controller
             'funds' => collect($funds)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values(),
             'frequencies' => collect(DonationFrequency::cases())->map(fn (DonationFrequency $frequency): array => ['value' => $frequency->value, 'label' => $frequency->label()]),
             'selectedFund' => is_string($requestedFund) && array_key_exists($requestedFund, $funds) ? $requestedFund : 'general',
-            'amounts' => config('chicd.donation_amounts'),
+            'amounts' => SiteSetting::donationAmounts(),
         ]);
     }
 

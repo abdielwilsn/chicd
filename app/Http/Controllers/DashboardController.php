@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\FieldActivityResource;
 use App\Http\Resources\OfficeAttendanceResource;
+use App\Models\SiteSetting;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,7 +35,7 @@ class DashboardController extends Controller
             'fieldActivities' => FieldActivityResource::collection(
                 $user->fieldActivities()->startedBetween($today, $tomorrow)->oldest('started_at')->oldest('id')->get()
             )->resolve(),
-            'programmes' => config('chicd.field_programmes'),
+            'programmes' => SiteSetting::fieldProgrammes(),
         ]);
     }
 }

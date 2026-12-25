@@ -8,6 +8,7 @@ use App\Enums\DonationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AdminDonationResource;
 use App\Models\Donation;
+use App\Models\SiteSetting;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ class DonationController extends Controller
 
         return Inertia::render('admin/donations/Index', [
             ...$this->monthNavigation($month),
+            'suggestedAmounts' => SiteSetting::donationAmounts()['suggested'],
             'totals' => [
                 'count' => $donations->count(),
                 'amount' => Donation::formatMoney((int) $donations->sum('amount'), $currency),

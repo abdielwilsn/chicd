@@ -5,6 +5,7 @@ namespace App\Actions\Timesheets;
 use App\Enums\RequestCategory;
 use App\Models\LeaveRequest;
 use App\Models\PublicHoliday;
+use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\WorkScheduleException;
 use Carbon\CarbonImmutable;
@@ -14,7 +15,8 @@ use Illuminate\Support\Collection;
  * Works out lateness, absence and leave for a staff member's month, from
  * their timesheet, their approved leave and the public holidays.
  *
- * The rules (config/chicd.php, working_hours):
+ * The rules (standard hours are set under Attendance settings, each change
+ * from a day onwards, so earlier days keep the hours they had):
  * - Working days are the days the staff member's own hours (or else the
  *   organisation's) say they work, changed by any exception for a single
  *   day, except public holidays, from the day the account was created until
@@ -109,8 +111,6 @@ class SummariseAttendance
     public function forPeriod(User $user, CarbonImmutable $from, CarbonImmutable $to, array $timesheet, Collection $approvedLeave, Collection $holidays, Collection $scheduleExceptions): array
     {
         $timezone = config('chicd.timezone');
-        $weeklySchedule = $user->weeklySchedule();
-        $graceMinutes = (int) config('chicd.working_hours.grace_minutes');
         $today = now($timezone)->toDateString();
         $from = $from->startOfDay();
         $to = $to->startOfDay();
@@ -126,7 +126,7 @@ class SummariseAttendance
 
         for ($day = $from; $day->lessThanOrEqualTo($to); $day = $day->addDay()) {
             $date = $day->toDateString();
-            $hours = $this->hoursOn($date, $weeklySchedule[$day->dayOfWeekIso], $scheduleExceptions);
+            $hours = $this->hoursOn($date, $user->weeklySchedule($date)[$day->dayOfWeekIso], $scheduleExceptions);
 
             if ($date < $firstDay || $date > $lastDay || $hours === null) {
                 continue;
@@ -145,7 +145,7 @@ class SummariseAttendance
             if (isset($leaveByDate[$date])) {
                 $summary['leaveDays'][] = ['date' => $date, 'label' => $label, 'type' => $leaveByDate[$date]];
             } elseif (isset($startedAtByDate[$date])) {
-                if (! isset($permittedDates[$date]) && $startedAtByDate[$date]->greaterThan($day->setTimeFromTimeString($hours['start'])->addMinutes($graceMinutes))) {
+                if (! isset($permittedDates[$date]) && $startedAtByDate[$date]->greaterThan($day->setTimeFromTimeString($hours['start'])->addMinutes(SiteSetting::workingHoursOn($date)['grace_minutes']))) {
                     $summary['lateDays'][] = ['date' => $date, 'label' => $label, 'startedAt' => $startedAtByDate[$date]->format('H:i'), 'scheduledStart' => $hours['start']];
                 }
             } elseif ($date < $today) {
@@ -163,7 +163,7 @@ class SummariseAttendance
      */
     public static function lateAfterLabel(User $user): string
     {
-        $graceMinutes = (int) config('chicd.working_hours.grace_minutes');
+        $graceMinutes = SiteSetting::workingHoursOn(now(config('chicd.timezone'))->toDateString())['grace_minutes'];
         $startTimes = collect($user->weeklySchedule())->filter()->pluck('start')->unique();
 
         return ($startTimes->count() === 1 ? $startTimes->first() : 'the scheduled start time')

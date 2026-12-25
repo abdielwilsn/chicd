@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Concerns\LocationValidationRules;
+use App\Models\SiteSetting;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -20,7 +21,7 @@ class StartFieldActivityRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'programme' => ['required', 'string', Rule::in(config('chicd.field_programmes'))],
+            'programme' => ['required', 'string', Rule::in(SiteSetting::fieldProgrammes())],
             'activity' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:2000'],
             'location' => ['required', 'string', 'max:160'],

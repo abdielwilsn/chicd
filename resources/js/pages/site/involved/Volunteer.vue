@@ -10,42 +10,16 @@ import SiteButton from '@/components/site/SiteButton.vue';
 import { siteImages } from '@/lib/siteContent';
 import getInvolved from '@/routes/get-involved';
 import type { Opportunity } from '@/types';
+import { usePageText } from '@/composables/usePageText';
+
+const copy = usePageText('volunteer');
 
 defineProps<{
     /** Open volunteer roles. */
     opportunities: Opportunity[];
 }>();
 
-const contributions = [
-    {
-        icon: Briefcase,
-        title: 'Your skills',
-        description:
-            'Professional expertise in areas such as public health, research, education, communications or operations.',
-    },
-    {
-        icon: BookOpen,
-        title: 'Your knowledge',
-        description:
-            'Experience and insight that can strengthen programme design and community engagement.',
-    },
-    {
-        icon: Clock,
-        title: 'Your time',
-        description:
-            'Hands-on support for community activities, outreach and programme delivery.',
-    },
-];
-
-const areasOfInterest = [
-    'Show Up Ready to Learn (SURL)',
-    'Safe Housing Programme',
-    'Research and data',
-    'Health education and outreach',
-    'Communications and media',
-    'Fundraising and events',
-    'Wherever I am most useful',
-];
+const icons = [Briefcase, BookOpen, Clock];
 </script>
 
 <template>
@@ -55,15 +29,14 @@ const areasOfInterest = [
         <PageHeader
             :image="siteImages.volunteer"
             eyebrow="Volunteering"
-            title="Volunteer With Us"
+            :title="copy.text('title')"
             :breadcrumbs="[
                 { title: 'Get Involved', href: getInvolved.index.url() },
                 { title: 'Volunteering', href: getInvolved.volunteer.url() },
             ]"
         >
-            <p>
-                Contribute your skills, knowledge and time to programmes that
-                support individuals and communities.
+            <p v-for="paragraph in copy.paragraphs('intro')" :key="paragraph">
+                {{ paragraph }}
             </p>
             <template #actions>
                 <SiteButton href="#apply" variant="donate" size="lg">
@@ -76,22 +49,23 @@ const areasOfInterest = [
             <div class="site-container">
                 <SectionIntro
                     eyebrow="How you can help"
-                    title="Every contribution counts"
+                    :title="copy.text('help_title')"
                 >
-                    <p>
-                        As programmes develop, CHICD seeks to engage
-                        professionals, volunteers and technical partners
-                        according to the expertise required.
+                    <p
+                        v-for="paragraph in copy.paragraphs('help_intro')"
+                        :key="paragraph"
+                    >
+                        {{ paragraph }}
                     </p>
                 </SectionIntro>
                 <ul class="mt-12 grid gap-10 md:grid-cols-3">
                     <li
-                        v-for="item in contributions"
+                        v-for="(item, index) in copy.items('help')"
                         :key="item.title"
                         class="border-t-2 border-brand-700 pt-6"
                     >
                         <component
-                            :is="item.icon"
+                            :is="icons[index % icons.length]"
                             class="size-8 text-sun-600"
                             stroke-width="1.6"
                         />
@@ -118,12 +92,13 @@ const areasOfInterest = [
                 >
                     <SectionIntro
                         eyebrow="Open roles"
-                        title="Volunteer opportunities"
+                        :title="copy.text('roles_title')"
                     >
-                        <p>
-                            Roles we are recruiting volunteers for now. You can
-                            also apply below to tell us where you would like to
-                            help.
+                        <p
+                            v-for="paragraph in copy.paragraphs('roles_intro')"
+                            :key="paragraph"
+                        >
+                            {{ paragraph }}
                         </p>
                     </SectionIntro>
                     <SiteButton
@@ -148,12 +123,12 @@ const areasOfInterest = [
         <section id="apply" class="scroll-mt-28 bg-white py-20 sm:py-24">
             <div class="site-container grid gap-14 lg:grid-cols-12 lg:gap-16">
                 <div class="lg:col-span-5">
-                    <SectionIntro title="Apply to volunteer">
-                        <p>
-                            Tell us a little about yourself, the skills you
-                            would like to contribute and the kind of work that
-                            interests you. A member of our team will be in
-                            touch.
+                    <SectionIntro :title="copy.text('apply_title')">
+                        <p
+                            v-for="paragraph in copy.paragraphs('apply_text')"
+                            :key="paragraph"
+                        >
+                            {{ paragraph }}
                         </p>
                     </SectionIntro>
                 </div>
@@ -161,7 +136,7 @@ const areasOfInterest = [
                     <EnquiryForm
                         type="volunteer"
                         subject-label="Area of interest"
-                        :subject-options="areasOfInterest"
+                        :subject-options="copy.paragraphs('areas')"
                         message-label="Your skills, experience and availability"
                         submit-label="Submit application"
                     />

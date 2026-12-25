@@ -21,6 +21,8 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             site: SiteProps;
+            /** The wording of the designed page being shown. */
+            pageText: Partial<Record<string, Record<string, unknown>>>;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

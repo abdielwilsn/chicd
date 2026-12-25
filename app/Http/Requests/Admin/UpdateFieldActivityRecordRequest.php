@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Concerns\CorrectsAttendanceRecords;
 use App\Models\FieldActivity;
+use App\Models\SiteSetting;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,7 @@ class UpdateFieldActivityRecordRequest extends FormRequest
         return [
             'started_at' => ['required', 'date_format:Y-m-d\TH:i'],
             'ended_at' => ['nullable', 'date_format:Y-m-d\TH:i', 'after:started_at'],
-            'programme' => ['required', 'string', Rule::in([...config('chicd.field_programmes'), $this->correctedRecord()->programme])],
+            'programme' => ['required', 'string', Rule::in([...SiteSetting::fieldProgrammes(), $this->correctedRecord()->programme])],
             'activity' => ['required', 'string', 'max:160'],
             'location' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:2000'],

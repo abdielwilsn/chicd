@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { Building2, Handshake, Microscope } from '@lucide/vue';
 import EnquiryForm from '@/components/site/EnquiryForm.vue';
 import FormPanel from '@/components/site/FormPanel.vue';
@@ -11,55 +12,29 @@ import SiteButton from '@/components/site/SiteButton.vue';
 import { siteImages } from '@/lib/siteContent';
 import getInvolved from '@/routes/get-involved';
 import type { Partner } from '@/types';
+import { usePageText } from '@/composables/usePageText';
+
+const copy = usePageText('partnerships');
 
 defineProps<{
     /** The partners published in the admin area. */
     partners: Partner[];
 }>();
 
-const partnershipTypes = [
-    {
-        id: 'partner',
-        icon: Handshake,
-        title: 'Programme partnerships',
-        description:
-            'Collaborate on health innovation, research, education, community development and sustainable livelihood initiatives.',
-        accent: 'border-brand-600',
-    },
-    {
-        id: 'research',
-        icon: Microscope,
-        title: 'Research & Academic Collaboration',
-        description:
-            'Work with CHICD on community-based research, behavioural science, health innovation and evidence-informed interventions.',
-        accent: 'border-forest-600',
-    },
-    {
-        id: 'corporate',
-        icon: Building2,
-        title: 'Corporate & Institutional Partnerships',
-        description:
-            'Support community initiatives through corporate social responsibility, technical assistance, sponsorship and institutional collaboration.',
-        accent: 'border-sun-400',
-    },
+/** Each card's place on the page. Its wording is edited under Page text. */
+const typeStyles = [
+    { id: 'partner', icon: Handshake, accent: 'border-brand-600' },
+    { id: 'research', icon: Microscope, accent: 'border-forest-600' },
+    { id: 'corporate', icon: Building2, accent: 'border-sun-400' },
 ];
 
-const opportunities = [
-    'Programme implementation',
-    'Research',
-    'Technical assistance',
-    'Training',
-    'Resource mobilisation',
-    'Community development initiatives',
-];
-
-const subjectOptions = [
-    'Programme partnership',
-    'Research & academic collaboration',
-    'Corporate & institutional partnership',
-    'Technical assistance or training',
-    'Something else',
-];
+const partnershipTypes = computed(() =>
+    typeStyles.map((style, index) => ({
+        ...style,
+        title: copy.items('types')[index]?.title,
+        description: copy.items('types')[index]?.description,
+    })),
+);
 </script>
 
 <template>
@@ -69,16 +44,14 @@ const subjectOptions = [
         <PageHeader
             :image="siteImages.livelihoods"
             eyebrow="Partnerships"
-            title="Partnerships That Support Practical Solutions"
+            :title="copy.text('title')"
             :breadcrumbs="[
                 { title: 'Get Involved', href: getInvolved.index.url() },
                 { title: 'Partnerships', href: getInvolved.partnerships.url() },
             ]"
         >
-            <p>
-                Addressing health and development challenges requires the
-                participation of communities, professionals, institutions and
-                organisations with different forms of expertise and resources.
+            <p v-for="paragraph in copy.paragraphs('intro')" :key="paragraph">
+                {{ paragraph }}
             </p>
             <template #actions>
                 <SiteButton href="#enquiry" variant="donate" size="lg">
@@ -92,20 +65,13 @@ const subjectOptions = [
                 <div class="lg:col-span-7">
                     <SectionIntro
                         eyebrow="Work With Us"
-                        title="Collaborating for meaningful outcomes"
+                        :title="copy.text('work_title')"
                     >
-                        <p>
-                            CHICD welcomes collaboration with government
-                            agencies, healthcare institutions, academic
-                            institutions, research organisations, individuals,
-                            civil society groups, businesses, foundations and
-                            development partners.
-                        </p>
-                        <p>
-                            We are interested in partnerships that respond to
-                            genuine needs, promote responsible practice and
-                            contribute to meaningful improvements in people's
-                            lives.
+                        <p
+                            v-for="paragraph in copy.paragraphs('work_text')"
+                            :key="paragraph"
+                        >
+                            {{ paragraph }}
                         </p>
                     </SectionIntro>
                 </div>
@@ -115,9 +81,12 @@ const subjectOptions = [
                     <h3
                         class="font-display text-xl font-bold tracking-[0.06em] text-brand-800 uppercase"
                     >
-                        Opportunities for collaboration may include
+                        {{ copy.text('opportunities_title') }}
                     </h3>
-                    <PlusList :items="opportunities" class="mt-5" />
+                    <PlusList
+                        :items="copy.paragraphs('opportunities')"
+                        class="mt-5"
+                    />
                 </aside>
             </div>
         </section>
@@ -130,7 +99,7 @@ const subjectOptions = [
             <div class="site-container">
                 <SectionIntro
                     eyebrow="Our Partners"
-                    title="Organisations we work with"
+                    :title="copy.text('partners_title')"
                 />
                 <PartnerLogos :partners="partners" class="mt-10" />
             </div>
@@ -169,12 +138,13 @@ const subjectOptions = [
                 <div class="lg:col-span-5">
                     <SectionIntro
                         eyebrow="Let's Work Together"
-                        title="Contact our partnerships team"
+                        :title="copy.text('enquiry_title')"
                     >
-                        <p>
-                            Have an idea, project or partnership opportunity? We
-                            would love to explore how we can work together to
-                            create meaningful community impact.
+                        <p
+                            v-for="paragraph in copy.paragraphs('enquiry_text')"
+                            :key="paragraph"
+                        >
+                            {{ paragraph }}
                         </p>
                     </SectionIntro>
                 </div>
@@ -183,7 +153,7 @@ const subjectOptions = [
                         type="partnership"
                         show-organisation
                         subject-label="Type of partnership"
-                        :subject-options="subjectOptions"
+                        :subject-options="copy.paragraphs('subjects')"
                         message-label="Tell us about your idea or organisation"
                         submit-label="Send partnership enquiry"
                     />

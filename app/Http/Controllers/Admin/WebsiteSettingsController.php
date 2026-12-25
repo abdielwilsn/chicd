@@ -21,6 +21,7 @@ class WebsiteSettingsController extends Controller
 
         return Inertia::render('admin/website-settings/Edit', [
             'contact' => SiteSetting::contact(),
+            'social' => SiteSetting::socialLinks(),
             'mapPin' => $pin ? "{$pin['latitude']}, {$pin['longitude']}" : '',
         ]);
     }

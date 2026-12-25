@@ -8,6 +8,8 @@ import {
     ClipboardCheck,
     Clock,
     FileClock,
+    FilePenLine,
+    ListTree,
     Contact,
     FileSearch,
     Globe,
@@ -56,6 +58,8 @@ import { index as news } from '@/routes/admin/news';
 import { index as opportunities } from '@/routes/admin/opportunities';
 import { index as partners } from '@/routes/admin/partners';
 import { index as payroll } from '@/routes/admin/payroll';
+import { edit as menus } from '@/routes/admin/menus';
+import { index as pageText } from '@/routes/admin/page-text';
 import { index as programmes } from '@/routes/admin/programmes';
 import { index as publications } from '@/routes/admin/publications';
 import { index as statistics } from '@/routes/admin/statistics';
@@ -251,6 +255,18 @@ const allWebsiteNavItems: NavItem[] = [
         href: statistics(),
         permission: 'statistics.manage',
         icon: ChartNoAxesColumn,
+    },
+    {
+        title: 'Page text',
+        href: pageText(),
+        permission: 'website.publish',
+        icon: FilePenLine,
+    },
+    {
+        title: 'Menus',
+        href: menus(),
+        permission: 'website.publish',
+        icon: ListTree,
     },
     {
         title: 'Contact details',

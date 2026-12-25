@@ -6,11 +6,14 @@ import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import ProgrammePhotos from '@/components/site/ProgrammePhotos.vue';
 import SitePhoto from '@/components/site/SitePhoto.vue';
-import { siteImages, surlProjects } from '@/lib/siteContent';
+import { siteImages, surlProjectIcons } from '@/lib/siteContent';
 import { donate } from '@/routes';
 import getInvolved from '@/routes/get-involved';
 import work from '@/routes/work';
 import type { MediaItem } from '@/types';
+import { usePageText } from '@/composables/usePageText';
+
+const copy = usePageText('surl');
 
 const props = defineProps<{
     /** The main photograph chosen in the gallery, if any. */
@@ -29,18 +32,14 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
         <PageHeader
             :image="props.cover ?? siteImages.surl"
             eyebrow="Show Up Ready to Learn (SURL)"
-            title="Every Child Deserves to Show Up Ready to Learn"
+            :title="copy.text('title')"
             :breadcrumbs="[
                 { title: 'Our Work', href: work.index.url() },
                 { title: 'SURL', href: work.surl.url() },
             ]"
         >
-            <p>
-                Show Up Ready to Learn (SURL) is an education initiative of the
-                Centre for Health Innovation and Community Development (CHICD),
-                dedicated to removing practical barriers to education and
-                helping children participate in school with dignity, confidence
-                and the resources they need.
+            <p v-for="paragraph in copy.paragraphs('intro')" :key="paragraph">
+                {{ paragraph }}
             </p>
             <template #actions>
                 <SiteButton :href="donateToSurl" variant="donate" size="lg">
@@ -59,35 +58,25 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
                 <div class="lg:col-span-6">
                     <SectionIntro
                         eyebrow="Why SURL"
-                        title="Removing practical barriers to school"
+                        :title="copy.text('why_title')"
                     >
-                        <p>
-                            For some children, access to education is affected
-                            not only by the availability of schools but also by
-                            difficulties obtaining basic school necessities.
-                            These challenges can affect children's comfort,
-                            confidence and participation in the school
-                            environment.
-                        </p>
-                        <p>
-                            SURL seeks to respond to such barriers through
-                            targeted educational support and community
-                            engagement.
+                        <p
+                            v-for="paragraph in copy.paragraphs('why_text')"
+                            :key="paragraph"
+                        >
+                            {{ paragraph }}
                         </p>
                     </SectionIntro>
                     <figure class="mt-9 border-l-4 border-sun-400 pl-6">
                         <blockquote
                             class="font-heading text-[1.15rem] leading-snug font-semibold text-brand-900 sm:text-[1.3rem]"
                         >
-                            By helping address this practical need, the project
-                            seeks to promote dignity, reduce a material barrier
-                            to school participation and support children from
-                            disadvantaged backgrounds.
+                            {{ copy.text('quote') }}
                         </blockquote>
                         <figcaption
                             class="mt-3 font-display font-bold tracking-[0.08em] text-sun-700 uppercase"
                         >
-                            Rural School Uniform Project
+                            {{ copy.text('quote_caption') }}
                         </figcaption>
                     </figure>
                 </div>
@@ -105,17 +94,21 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
             <div class="site-container">
                 <SectionIntro
                     eyebrow="Our Projects"
-                    title="How SURL helps children learn"
+                    :title="copy.text('projects_title')"
                 />
                 <ul class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     <li
-                        v-for="(project, index) in surlProjects"
+                        v-for="(project, index) in copy.items('projects')"
                         :key="project.title"
                         class="flex flex-col border-t-[5px] border-sun-400 bg-white p-7"
                     >
                         <div class="flex items-center justify-between">
                             <component
-                                :is="project.icon"
+                                :is="
+                                    surlProjectIcons[
+                                        index % surlProjectIcons.length
+                                    ]
+                                "
                                 class="size-8 text-brand-700"
                                 stroke-width="1.6"
                             />
@@ -139,10 +132,12 @@ const donateToSurl = donate.url({ query: { fund: 'surl' } });
 
         <ProgrammePhotos :photos="photos" />
 
-        <CallToAction tone="sun" title="Help a Child Show Up Ready to Learn">
-            <p>
-                You can support SURL by sponsoring school necessities, making a
-                donation, volunteering or partnering with CHICD.
+        <CallToAction tone="sun" :title="copy.text('cta_title')">
+            <p
+                v-for="paragraph in copy.paragraphs('cta_text')"
+                :key="paragraph"
+            >
+                {{ paragraph }}
             </p>
             <template #actions>
                 <SiteButton :href="donateToSurl">Donate to SURL</SiteButton>

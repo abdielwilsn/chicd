@@ -13,11 +13,9 @@ import ThematicHeroCarousel from '@/components/site/ThematicHeroCarousel.vue';
 import FeatureSplit from '@/components/site/FeatureSplit.vue';
 import HeroMedia from '@/components/site/HeroMedia.vue';
 import ProgrammeFeature from '@/components/site/ProgrammeFeature.vue';
+import { useFlagshipProgrammes } from '@/composables/useFlagshipProgrammes';
 import { useThematicAreas } from '@/composables/useThematicAreas';
-import {
-    programmes as flagshipProgrammes,
-    siteImages,
-} from '@/lib/siteContent';
+import { siteImages } from '@/lib/siteContent';
 import { donate } from '@/routes';
 import about from '@/routes/about';
 import getInvolved from '@/routes/get-involved';
@@ -82,7 +80,7 @@ const partnerTypes = [
 const thematicAreas = useThematicAreas();
 
 /** The flagship programmes, with any main photograph chosen in the gallery. */
-const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({
+const [surl, safeHousing] = useFlagshipProgrammes().value.map((programme) => ({
     ...programme,
     image:
         props.flagshipCovers[programme.slug as keyof FlagshipCovers] ??

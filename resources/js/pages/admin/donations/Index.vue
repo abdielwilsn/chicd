@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, Download, HandCoins } from '@lucide/vue';
+import SuggestedDonationsPanel from '@/components/admin/SuggestedDonationsPanel.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import { siteButtonVariants } from '@/components/site/siteButtonVariants';
 import PortalEmptyState from '@/components/staff/PortalEmptyState.vue';
@@ -24,6 +25,7 @@ defineProps<{
     funds: { fund: string; count: number; amount: string }[];
     donations: AdminDonation[];
     incomplete: AdminDonation[];
+    suggestedAmounts: number[];
 }>();
 </script>
 
@@ -277,6 +279,8 @@ defineProps<{
                     </li>
                 </ul>
             </section>
+
+            <SuggestedDonationsPanel :amounts="suggestedAmounts" />
         </div>
     </div>
 </template>

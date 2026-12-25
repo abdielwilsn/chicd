@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveWorkLocationRequest;
 use App\Models\Office;
 use App\Models\PublicHoliday;
+use App\Models\SiteSetting;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +53,17 @@ class WorkLocationController extends Controller
                     'name' => $holiday->name,
                 ])
                 ->all(),
+            'organisationHours' => fn () => ! $administrator->hasPermission(Permission::ManageWorkingHours) ? null : [
+                'current' => SiteSetting::workingHoursOn(now(config('chicd.timezone'))->toDateString()),
+                'changes' => collect(SiteSetting::savedWorkingHours())->map(fn (array $change): array => [
+                    ...$change,
+                    'label' => CarbonImmutable::parse($change['from'])->format('j F Y'),
+                    'canRemove' => $change['from'] >= SiteSetting::earliestHoursChange(),
+                ])->all(),
+                'earliest' => SiteSetting::earliestHoursChange(),
+                'today' => now(config('chicd.timezone'))->toDateString(),
+            ],
+            'fieldProgrammes' => fn () => $administrator->hasPermission(Permission::ManageWorkingHours) ? SiteSetting::fieldProgrammes() : [],
             'colleagues' => fn () => User::query()->whereNull('deactivated_at')->orderBy('name')->get(['id', 'name', 'staff_number', 'job_title'])
                 ->map(fn (User $user): array => [
                     'id' => $user->id,

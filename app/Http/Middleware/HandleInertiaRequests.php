@@ -11,6 +11,7 @@ use App\Models\Programme;
 use App\Models\RequestEvent;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Support\PageText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Middleware;
@@ -72,9 +73,12 @@ class HandleInertiaRequests extends Middleware
                 'mapPin' => fn (): ?array => SiteSetting::mapPin(),
                 'thematicImages' => fn (): array => SiteSetting::thematicAreaImages(),
                 'showTeamPage' => fn (): bool => SiteSetting::showsTeamPage(),
-                'social' => array_filter(config('chicd.social')),
+                'social' => fn (): array => SiteSetting::socialLinks(),
+                'menus' => fn (): ?array => SiteSetting::valueOf(SiteSetting::Menus),
+                'flagshipProgrammes' => fn (): array => PageText::of(PageText::Programmes)['programmes'],
                 'programmes' => fn (): array => $this->programmeLinks(),
             ],
+            'pageText' => fn (): array => PageText::forRoute($request->route()?->getName()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

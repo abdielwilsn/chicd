@@ -76,7 +76,7 @@ class TimesheetController extends Controller
             ], $timesheet['days']),
             'correctionRequests' => CorrectionRequestResource::collection($correctionRequests)->resolve(),
             'history' => RecordChangeResource::collection($this->history($timesheet, $review))->resolve(),
-            'programmes' => config('chicd.field_programmes'),
+            'programmes' => SiteSetting::fieldProgrammes(),
         ]);
     }
 

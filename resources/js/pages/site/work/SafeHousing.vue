@@ -16,11 +16,15 @@ import PlusList from '@/components/site/PlusList.vue';
 import ProgrammePhotos from '@/components/site/ProgrammePhotos.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
+import TextWithLink from '@/components/site/TextWithLink.vue';
 import { siteImages } from '@/lib/siteContent';
 import { donate } from '@/routes';
 import getInvolved from '@/routes/get-involved';
 import work from '@/routes/work';
 import type { MediaItem } from '@/types';
+import { usePageText } from '@/composables/usePageText';
+
+const copy = usePageText('safe_housing');
 
 const props = defineProps<{
     /** The main photograph chosen in the gallery, if any. */
@@ -31,48 +35,7 @@ const props = defineProps<{
 
 const donateToSafeHousing = donate.url({ query: { fund: 'safe-housing' } });
 
-const whoWeSupport = [
-
-    'Survivors of domestic violence, abuse or exploitation who require temporary shelter.',
-    'Adults experiencing homelessness, displacement or serious housing insecurity.',
-    'People living with HIV or other stigmatised health conditions who experience housing-related exclusion.',
-    'LGBTQ+ adults experiencing rejection, discrimination, threats or displacement.',
-    'Persons with disabilities facing housing insecurity, where their needs can be safely accommodated.',
-    'Other marginalised adults experiencing circumstances that make access to safe accommodation difficult.',
-];
-
-const whatWeProvide = [
-    {
-        icon: House,
-        title: 'Safe Accommodation',
-        description:
-            'Temporary residential shelter within a structured environment.',
-    },
-    {
-        icon: Lock,
-        title: 'Privacy and Dignity',
-        description:
-            'Respectful accommodation arrangements and confidential handling of personal information.',
-    },
-    {
-        icon: UserRound,
-        title: 'Independent Living',
-        description:
-            'A residential setting that respects personal autonomy and individual responsibility.',
-    },
-    {
-        icon: KeyRound,
-        title: 'Basic Housing Support',
-        description:
-            'Accommodation and basic residential facilities during an approved stay.',
-    },
-];
-
-const enquiryTips = [
-    'You may use a first name or the name you prefer.',
-    'Share only what you are comfortable sharing.',
-    'Tell us the safest way to contact you.',
-];
+const icons = [House, Lock, UserRound, KeyRound];
 </script>
 
 <template>
@@ -82,22 +45,14 @@ const enquiryTips = [
         <PageHeader
             :image="props.cover ?? siteImages.safeHousing"
             eyebrow="Safe Housing Programme · An Initiative of CHICD"
-            title="A Safe Place. A Dignified Stay."
+            :title="copy.text('title')"
             :breadcrumbs="[
                 { title: 'Our Work', href: work.index.url() },
                 { title: 'Safe Housing', href: work.safeHousing.url() },
             ]"
         >
-            <p>
-                CHICD's Safe Housing Programme provides temporary accommodation
-                for vulnerable and marginalised adults experiencing housing
-                insecurity, social exclusion, discrimination or circumstances
-                that place their safety and well-being at risk.
-            </p>
-            <p>
-                The programme offers a respectful residential environment where
-                eligible adults can access basic accommodation while maintaining
-                their privacy, dignity and independence.
+            <p v-for="paragraph in copy.paragraphs('intro')" :key="paragraph">
+                {{ paragraph }}
             </p>
             <template #actions>
                 <SiteButton href="#enquiry" variant="primary" size="lg">
@@ -119,11 +74,14 @@ const enquiryTips = [
             >
                 <CircleAlert class="mt-0.5 size-5 shrink-0" />
                 <p>
-                    <strong>If you are in immediate danger,</strong> please call
-                    the national emergency number
-                    <a href="tel:112" class="font-bold underline">112</a> or go
-                    to the nearest police station or hospital. This enquiry form
-                    is not monitored around the clock.
+                    <strong>{{ copy.text('emergency_lead') }}</strong
+                    >{{ ' '
+                    }}<TextWithLink
+                        :text="copy.text('emergency_text')"
+                        phrase="112"
+                        href="tel:112"
+                        class="font-bold underline"
+                    />
                 </p>
             </div>
         </div>
@@ -131,31 +89,31 @@ const enquiryTips = [
         <section class="py-20 sm:py-24">
             <div class="site-container grid gap-14 lg:grid-cols-12 lg:gap-16">
                 <div class="lg:col-span-5">
-                    <SectionIntro title="Who We Support">
-                        <p>
-                            The programme is intended for adults aged 18 years
-                            and above who need temporary accommodation because
-                            of housing-related vulnerability.
+                    <SectionIntro :title="copy.text('who_title')">
+                        <p
+                            v-for="paragraph in copy.paragraphs('who_text')"
+                            :key="paragraph"
+                        >
+                            {{ paragraph }}
                         </p>
                     </SectionIntro>
                     <p
                         class="mt-8 border-l-4 border-sun-400 pl-6 font-heading text-[1.15rem] leading-snug font-semibold text-brand-900 sm:text-[1.3rem]"
                     >
-                        Eligibility is determined by individual circumstances,
-                        not membership of a particular group alone.
+                        {{ copy.text('who_highlight') }}
                     </p>
                 </div>
                 <div class="lg:col-span-7">
                     <p
                         class="font-display text-lg font-bold tracking-[0.08em] text-brand-800 uppercase"
                     >
-                        This may include
+                        {{ copy.text('who_list_title') }}
                     </p>
                     <ul
                         class="mt-4 divide-y divide-stone-200 border-y border-stone-200"
                     >
                         <li
-                            v-for="item in whoWeSupport"
+                            v-for="item in copy.paragraphs('who_list')"
                             :key="item"
                             class="flex gap-4 py-4 leading-relaxed text-ink"
                         >
@@ -171,15 +129,15 @@ const enquiryTips = [
 
         <section class="bg-white py-20 sm:py-24">
             <div class="site-container">
-                <SectionIntro title="What We Provide" />
+                <SectionIntro :title="copy.text('provide_title')" />
                 <ul class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                     <li
-                        v-for="item in whatWeProvide"
+                        v-for="(item, index) in copy.items('provide')"
                         :key="item.title"
                         class="flex gap-4 border-t-[5px] border-brand-600 bg-white p-5 sm:block sm:p-7"
                     >
                         <component
-                            :is="item.icon"
+                            :is="icons[index % icons.length]"
                             class="size-7 shrink-0 text-brand-700 sm:size-8"
                             stroke-width="1.6"
                         />
@@ -197,22 +155,22 @@ const enquiryTips = [
                 </ul>
 
                 <div class="mt-12 grid lg:grid-cols-2">
-                    <div class="border border-stone-200 bg-white p-8 text-stone-700 sm:p-12">
+                    <div
+                        class="border border-stone-200 bg-white p-8 text-stone-700 sm:p-12"
+                    >
                         <h2
                             class="font-heading text-[1.8rem] font-bold text-brand-900"
                         >
-                            Admission and Eligibility
+                            {{ copy.text('admission_title') }}
                         </h2>
                         <div class="mt-4 space-y-3 leading-relaxed">
-                            <p>
-                                Applicants must be aged 18 years or above and
-                                require temporary accommodation.
-                            </p>
-                            <p>
-                                Admission is subject to an individual
-                                eligibility and safety assessment, accommodation
-                                availability and the programme's capacity to
-                                meet the applicant's needs.
+                            <p
+                                v-for="paragraph in copy.paragraphs(
+                                    'admission_text',
+                                )"
+                                :key="paragraph"
+                            >
+                                {{ paragraph }}
                             </p>
                         </div>
                     </div>
@@ -220,13 +178,10 @@ const enquiryTips = [
                         <h3
                             class="font-display text-xl font-bold tracking-[0.06em] text-brand-800 uppercase"
                         >
-                            Please note
+                            {{ copy.text('note_title') }}
                         </h3>
                         <p class="mt-3 leading-relaxed text-stone-700">
-                            Residents must be able to manage their personal care
-                            and medication independently. The programme does not
-                            provide clinical treatment, nursing care or
-                            continuous personal assistance.
+                            {{ copy.text('note_text') }}
                         </p>
                         <SiteButton
                             href="#enquiry"
@@ -245,22 +200,19 @@ const enquiryTips = [
                 <div class="lg:col-span-5">
                     <SectionIntro
                         eyebrow="Confidential Enquiries"
-                        title="Make a Confidential Enquiry"
+                        :title="copy.text('enquiry_title')"
                     >
-                        <p>
-                            All accommodation enquiries are handled with
-                            attention to privacy, dignity and safety. The
-                            residential facility's location is not publicly
-                            disclosed.
-                        </p>
-                        <p>
-                            Individuals, organisations and relevant service
-                            providers may contact CHICD to enquire about the
-                            programme, discuss eligibility or explore
-                            appropriate forms of support and collaboration.
+                        <p
+                            v-for="paragraph in copy.paragraphs('enquiry_text')"
+                            :key="paragraph"
+                        >
+                            {{ paragraph }}
                         </p>
                     </SectionIntro>
-                    <PlusList :items="enquiryTips" class="mt-8" />
+                    <PlusList
+                        :items="copy.paragraphs('enquiry_tips')"
+                        class="mt-8"
+                    />
                 </div>
                 <FormPanel class="lg:col-span-7">
                     <EnquiryForm
@@ -282,12 +234,13 @@ const enquiryTips = [
 
         <CallToAction
             eyebrow="Support Safe Housing"
-            title="Help Keep a Safe Place Available"
+            :title="copy.text('cta_title')"
         >
-            <p>
-                Your support helps CHICD maintain temporary accommodation and
-                essential residential facilities for vulnerable and marginalised
-                adults.
+            <p
+                v-for="paragraph in copy.paragraphs('cta_text')"
+                :key="paragraph"
+            >
+                {{ paragraph }}
             </p>
             <template #actions>
                 <SiteButton :href="donateToSafeHousing" variant="donate">

@@ -14,6 +14,15 @@ defineOptions({
     },
 });
 
+type Network = 'facebook' | 'instagram' | 'tiktok' | 'linkedin';
+
+const networks: { key: Network; label: string }[] = [
+    { key: 'facebook', label: 'Facebook' },
+    { key: 'instagram', label: 'Instagram' },
+    { key: 'tiktok', label: 'TikTok' },
+    { key: 'linkedin', label: 'LinkedIn' },
+];
+
 const props = defineProps<{
     contact: {
         address: string | null;
@@ -22,6 +31,7 @@ const props = defineProps<{
     };
     /** The office entrance's map pin as "latitude, longitude", or empty. */
     mapPin: string;
+    social: Partial<Record<Network, string>>;
 }>();
 
 const form = useForm({
@@ -29,6 +39,12 @@ const form = useForm({
     email: props.contact.email ?? '',
     phone: props.contact.phone ?? '',
     map_pin: props.mapPin,
+    social: {
+        facebook: props.social.facebook ?? '',
+        instagram: props.social.instagram ?? '',
+        tiktok: props.social.tiktok ?? '',
+        linkedin: props.social.linkedin ?? '',
+    },
 });
 
 const save = (): void => {
@@ -43,8 +59,8 @@ const save = (): void => {
         <PortalPageHeader eyebrow="Admin · Website" title="Contact details">
             <p>
                 CHICD's public contact details, shown in the website footer and
-                on the Contact Us page, and where the map points. Leave a detail
-                empty to hide it.
+                on the Contact Us page, where the map points, and CHICD's social
+                media pages. Leave a detail empty to hide it.
             </p>
         </PortalPageHeader>
 
@@ -107,6 +123,23 @@ const save = (): void => {
                             placeholder="For example 5.0377, 7.9128"
                             class="portal-input"
                             :aria-invalid="!!form.errors.map_pin"
+                        />
+                    </AdminField>
+                    <AdminField
+                        v-for="network in networks"
+                        :id="`social-${network.key}`"
+                        :key="network.key"
+                        :label="`${network.label} page`"
+                        note="(optional)"
+                        :error="form.errors[`social.${network.key}`]"
+                    >
+                        <input
+                            :id="`social-${network.key}`"
+                            v-model="form.social[network.key]"
+                            type="url"
+                            maxlength="300"
+                            placeholder="https://"
+                            class="portal-input"
                         />
                     </AdminField>
                     <div>

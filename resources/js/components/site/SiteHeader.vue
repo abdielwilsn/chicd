@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, ChevronRight, Menu } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import LanguagePicker from '@/components/site/LanguagePicker.vue';
+import MenuLink from '@/components/site/MenuLink.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import SiteLogo from '@/components/site/SiteLogo.vue';
 import {
@@ -25,6 +26,7 @@ const mainNavigation = computed(() =>
     mainNavigationWithProgrammes(
         page.props.site.programmes,
         page.props.site.showTeamPage,
+        page.props.site.menus?.main,
     ),
 );
 
@@ -71,6 +73,10 @@ function toggleDropdown(title: string): void {
 }
 
 function isActive(item: SiteNavGroup): boolean {
+    if (item.isAdded) {
+        return item.href.startsWith('/') && isCurrentUrl(item.href);
+    }
+
     if (item.href === home.url()) {
         return isCurrentUrl(item.href);
     }
@@ -126,7 +132,7 @@ onBeforeUnmount(() => {
                         @mouseenter="item.children && openDropdown(item.title)"
                         @mouseleave="item.children && scheduleClose()"
                     >
-                        <Link
+                        <MenuLink
                             v-if="!item.children"
                             :href="item.href"
                             class="relative flex items-center px-3 font-body text-[0.98rem] font-semibold transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-1 after:bg-sun-400 after:transition-transform xl:px-4 xl:after:inset-x-4"
@@ -135,7 +141,7 @@ onBeforeUnmount(() => {
                                     ? 'text-brand-800 after:scale-x-100'
                                     : 'text-ink after:scale-x-0 hover:text-brand-700'
                             "
-                            >{{ item.title }}</Link
+                            >{{ item.title }}</MenuLink
                         >
                         <template v-else>
                             <button
@@ -186,7 +192,7 @@ onBeforeUnmount(() => {
                                                     ) in item.children"
                                                     :key="child.title"
                                                 >
-                                                    <Link
+                                                    <MenuLink
                                                         :href="child.href"
                                                         class="flex items-center gap-4 border-l-4 px-4 py-3.5 transition-colors focus-visible:outline-none"
                                                         :class="
@@ -245,11 +251,11 @@ onBeforeUnmount(() => {
                                                                     : '-translate-x-1 opacity-0'
                                                             "
                                                         />
-                                                    </Link>
+                                                    </MenuLink>
                                                 </li>
                                             </ul>
                                         </div>
-                                        <Link
+                                        <MenuLink
                                             :href="
                                                 item.children[
                                                     previewIndex(item.title)
@@ -285,7 +291,7 @@ onBeforeUnmount(() => {
                                                     ]?.title
                                                 }}</span
                                             >
-                                        </Link>
+                                        </MenuLink>
                                     </div>
                                 </div>
                             </Transition>
@@ -331,7 +337,7 @@ onBeforeUnmount(() => {
                                     v-for="item in mainNavigation"
                                     :key="item.title"
                                 >
-                                    <Link
+                                    <MenuLink
                                         v-if="!item.children"
                                         :href="item.href"
                                         class="block py-4 font-display text-xl font-bold uppercase"
@@ -340,7 +346,7 @@ onBeforeUnmount(() => {
                                                 ? 'text-brand-700'
                                                 : 'text-ink'
                                         "
-                                        >{{ item.title }}</Link
+                                        >{{ item.title }}</MenuLink
                                     >
                                     <details
                                         v-else
@@ -360,7 +366,7 @@ onBeforeUnmount(() => {
                                                 v-for="child in item.children"
                                                 :key="child.title"
                                             >
-                                                <Link
+                                                <MenuLink
                                                     :href="child.href"
                                                     class="block border-l-4 py-2 pl-4 text-[1rem]"
                                                     :class="
@@ -368,7 +374,7 @@ onBeforeUnmount(() => {
                                                             ? 'border-sun-400 font-semibold text-brand-800'
                                                             : 'border-stone-200 text-stone-700'
                                                     "
-                                                    >{{ child.title }}</Link
+                                                    >{{ child.title }}</MenuLink
                                                 >
                                             </li>
                                         </ul>

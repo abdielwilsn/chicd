@@ -1,19 +1,29 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { Mail, MapPin, Phone } from '@lucide/vue';
+import { computed } from 'vue';
+import MenuLink from '@/components/site/MenuLink.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
 import SiteLogo from '@/components/site/SiteLogo.vue';
 import SocialLinks from '@/components/site/SocialLinks.vue';
+import { useFlagshipProgrammes } from '@/composables/useFlagshipProgrammes';
 import {
+    applyMenuChanges,
     footerPolicyLinks,
     footerQuickLinks,
-    programmes,
 } from '@/lib/siteContent';
 import { login } from '@/routes';
 import policies from '@/routes/policies';
 
 const page = usePage();
-const contact = page.props.site.contact;
+const contact = computed(() => page.props.site.contact);
+const programmes = useFlagshipProgrammes();
+const quickLinks = computed(() =>
+    applyMenuChanges(footerQuickLinks, page.props.site.menus?.quick),
+);
+const policyLinks = computed(() =>
+    applyMenuChanges(footerPolicyLinks, page.props.site.menus?.policies),
+);
 const year = new Date().getFullYear();
 </script>
 
@@ -24,7 +34,9 @@ const year = new Date().getFullYear();
         >
             <div class="col-span-2 lg:col-span-4">
                 <SiteLogo />
-                <p class="mt-6 font-heading text-lg leading-snug text-brand-900">
+                <p
+                    class="mt-6 font-heading text-lg leading-snug text-brand-900"
+                >
                     Centre for Health Innovation and Community Development
                     (CHICD)
                 </p>
@@ -67,10 +79,12 @@ const year = new Date().getFullYear();
                     Quick Links
                 </h2>
                 <ul class="mt-5 space-y-2.5 text-[0.98rem]">
-                    <li v-for="link in footerQuickLinks" :key="link.title">
-                        <Link :href="link.href" class="hover:text-brand-700">{{
-                            link.title
-                        }}</Link>
+                    <li v-for="link in quickLinks" :key="link.title">
+                        <MenuLink
+                            :href="link.href"
+                            class="hover:text-brand-700"
+                            >{{ link.title }}</MenuLink
+                        >
                     </li>
                 </ul>
             </nav>
@@ -83,9 +97,11 @@ const year = new Date().getFullYear();
                 </h2>
                 <ul class="mt-5 space-y-2.5 text-[0.98rem]">
                     <li v-for="programme in programmes" :key="programme.slug">
-                        <Link :href="programme.href" class="hover:text-brand-700">{{
-                            programme.name
-                        }}</Link>
+                        <Link
+                            :href="programme.href"
+                            class="hover:text-brand-700"
+                            >{{ programme.name }}</Link
+                        >
                     </li>
                 </ul>
             </nav>
@@ -100,10 +116,12 @@ const year = new Date().getFullYear();
                     Policies &amp; Accountability
                 </h2>
                 <ul class="mt-5 space-y-2.5 text-[0.98rem]">
-                    <li v-for="link in footerPolicyLinks" :key="link.title">
-                        <Link :href="link.href" class="hover:text-brand-700">{{
-                            link.title
-                        }}</Link>
+                    <li v-for="link in policyLinks" :key="link.title">
+                        <MenuLink
+                            :href="link.href"
+                            class="hover:text-brand-700"
+                            >{{ link.title }}</MenuLink
+                        >
                     </li>
                 </ul>
                 <SiteButton

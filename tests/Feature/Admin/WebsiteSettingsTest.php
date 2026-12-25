@@ -87,3 +87,16 @@ test('the office entrance pin must be a latitude and longitude', function (strin
     $this->actingAs($admin)->put(route('admin.website-settings.update'), ['map_pin' => $pin])
         ->assertSessionHasErrors('map_pin');
 })->with(['Ernest Bassey Street', '95.1, 7.9', '5.02', '5.02, 7.93, 1']);
+
+test('an administrator changes the social media links, and an empty one is hidden', function () {
+    $admin = User::factory()->restrictedAdmin([Permission::PublishWebsite])->create();
+
+    $this->actingAs($admin)->put(route('admin.website-settings.update'), [
+        'social' => ['facebook' => 'https://facebook.com/new', 'instagram' => '', 'tiktok' => '', 'linkedin' => ''],
+    ])->assertSessionHasNoErrors();
+
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('site.social', ['facebook' => 'https://facebook.com/new']));
+
+    $this->put(route('admin.website-settings.update'), ['social' => ['facebook' => 'javascript:alert(1)']])
+        ->assertSessionHasErrors('social.facebook');
+});

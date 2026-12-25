@@ -18,6 +18,93 @@ export type SiteProps = {
     showTeamPage: boolean;
     /** Published added programmes, as links for the Our Work menu. */
     programmes: ProgrammeNavLink[];
+    /** The flagship programmes' names and summaries, in order. */
+    flagshipProgrammes: FlagshipProgrammeText[];
+    /** Changes to the menus, or null while they are the original ones. */
+    menus: SavedMenus | null;
+};
+
+export type FlagshipProgrammeText = {
+    name: string;
+    tagline: string;
+    summary: string[];
+};
+
+/**
+ * A menu link as an administrator saved it. One with a key is built in and
+ * keeps its address; one without was added and has its own.
+ */
+export type SavedMenuLink = {
+    key?: string | null;
+    title: string;
+    description?: string | null;
+    href?: string | null;
+    hidden: boolean;
+    children?: SavedMenuLink[] | null;
+};
+
+export type SavedMenus = {
+    main: SavedMenuLink[];
+    quick: SavedMenuLink[];
+    policies: SavedMenuLink[];
+};
+
+/** An entry of a list on a designed page. Which fields it has depends on the list. */
+export type PageTextItem = {
+    title: string;
+    description: string;
+    heading: string;
+    period: string;
+    paragraphs: string[];
+};
+
+/** A designed page whose wording administrators can change. */
+export type EditablePage = {
+    key: string;
+    label: string;
+    note: string | null;
+    url: string;
+    isChanged: boolean;
+};
+
+export type PageTextFieldType =
+    | 'text'
+    | 'long'
+    | 'paragraphs'
+    | 'lines'
+    | 'items';
+
+export type PageTextField = {
+    name: string;
+    label: string;
+    type: PageTextFieldType;
+    hint?: string;
+    max?: number;
+    fixed?: boolean;
+    /** What one entry is called, such as "milestone". */
+    item?: string;
+    fields?: Record<string, { label: string; type: PageTextFieldType }>;
+};
+
+export type PageTextSection = { title: string; fields: PageTextField[] };
+
+/** The standard working hours from a day onwards. */
+export type OrganisationHours = {
+    days: number[];
+    start: string;
+    end: string;
+    grace_minutes: number;
+};
+
+export type OrganisationHoursSettings = {
+    current: OrganisationHours;
+    changes: (OrganisationHours & {
+        from: string;
+        label: string;
+        canRemove: boolean;
+    })[];
+    earliest: string;
+    today: string;
 };
 
 export type ProgrammeNavLink = {

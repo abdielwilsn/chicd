@@ -19,7 +19,7 @@ import getInvolved from '@/routes/get-involved';
 import policies from '@/routes/policies';
 import resources from '@/routes/resources';
 import work from '@/routes/work';
-import type { ProgrammeNavLink } from '@/types/site';
+import type { SavedMenuLink, ProgrammeNavLink } from '@/types/site';
 
 export type SiteImage = {
     src: string;
@@ -108,6 +108,8 @@ export const siteImages = {
 } satisfies Record<string, SiteImage>;
 
 export type SiteNavLink = {
+    /** Names a built-in link, so saved menu changes can find it. */
+    key?: string;
     title: string;
     href: string;
     description?: string;
@@ -116,6 +118,8 @@ export type SiteNavLink = {
 };
 
 export type SiteNavGroup = SiteNavLink & {
+    /** Whether an administrator added it, rather than being built in. */
+    isAdded?: boolean;
     children?: SiteNavLink[];
 };
 
@@ -123,12 +127,14 @@ export type SiteNavGroup = SiteNavLink & {
  * Main navigation. Donate is rendered separately as a prominent button.
  */
 export const mainNavigation: SiteNavGroup[] = [
-    { title: 'Home', href: home.url() },
+    { key: 'home', title: 'Home', href: home.url() },
     {
+        key: 'about-us',
         title: 'About Us',
         href: about.index.url(),
         children: [
             {
+                key: 'who-we-are',
                 title: 'Who We Are',
                 image: siteImages.hero,
                 href: about.index.url(),
@@ -136,6 +142,7 @@ export const mainNavigation: SiteNavGroup[] = [
                     'Our purpose, approach and the people we work with.',
             },
             {
+                key: 'our-story',
                 title: 'Our Story',
                 image: siteImages.story,
                 href: about.story.url(),
@@ -143,12 +150,14 @@ export const mainNavigation: SiteNavGroup[] = [
                     'From community service to an organised nonprofit.',
             },
             {
+                key: 'vision-mission-values',
                 title: 'Vision, Mission & Values',
                 image: siteImages.health,
                 href: about.values.url(),
                 description: 'What we aim for and the values that guide us.',
             },
             {
+                key: 'leadership-team',
                 title: 'Leadership & Team',
                 image: siteImages.community,
                 href: about.leadership.url(),
@@ -157,10 +166,12 @@ export const mainNavigation: SiteNavGroup[] = [
         ],
     },
     {
+        key: 'our-work',
         title: 'Our Work',
         href: work.index.url(),
         children: [
             {
+                key: 'thematic-areas',
                 title: 'Thematic Areas',
                 image: siteImages.education,
                 href: work.index.url(),
@@ -168,12 +179,14 @@ export const mainNavigation: SiteNavGroup[] = [
                     'Five interconnected areas of health and development.',
             },
             {
+                key: 'show-up-ready-to-learn-surl',
                 title: 'Show Up Ready to Learn (SURL)',
                 image: siteImages.surl,
                 href: work.surl.url(),
                 description: 'Removing practical barriers to education.',
             },
             {
+                key: 'safe-housing-programme',
                 title: 'Safe Housing Programme',
                 image: siteImages.safeHousing,
                 href: work.safeHousing.url(),
@@ -182,28 +195,33 @@ export const mainNavigation: SiteNavGroup[] = [
         ],
     },
     {
+        key: 'resources',
         title: 'Resources',
         href: resources.research.url(),
         children: [
             {
+                key: 'research-insights',
                 title: 'Research & Insights',
                 image: siteImages.research,
                 href: resources.research.url(),
                 description: 'Turning knowledge into practical solutions.',
             },
             {
+                key: 'publications-reports',
                 title: 'Publications & Reports',
                 image: siteImages.surlReading,
                 href: resources.publications.url(),
                 description: 'Annual reports, research and other documents.',
             },
             {
+                key: 'news-stories',
                 title: 'News & Stories',
                 image: siteImages.livelihoods,
                 href: resources.news.url(),
                 description: 'Updates and perspectives from our work.',
             },
             {
+                key: 'media-gallery',
                 title: 'Media Gallery',
                 image: siteImages.volunteer,
                 href: resources.gallery.url(),
@@ -212,28 +230,33 @@ export const mainNavigation: SiteNavGroup[] = [
         ],
     },
     {
+        key: 'get-involved',
         title: 'Get Involved',
         href: getInvolved.index.url(),
         children: [
             {
+                key: 'partnerships',
                 title: 'Partnerships',
                 image: siteImages.training,
                 href: getInvolved.partnerships.url(),
                 description: 'Collaborate with CHICD on shared objectives.',
             },
             {
+                key: 'volunteering',
                 title: 'Volunteering',
                 image: siteImages.volunteer,
                 href: getInvolved.volunteer.url(),
                 description: 'Contribute your skills, knowledge and time.',
             },
             {
+                key: 'opportunities',
                 title: 'Opportunities',
                 image: siteImages.education,
                 href: getInvolved.opportunities.url(),
                 description: 'Volunteer roles, vacancies and consultancies.',
             },
             {
+                key: 'support-our-programmes',
                 title: 'Support Our Programmes',
                 image: siteImages.agriculture,
                 href: getInvolved.support.url(),
@@ -241,8 +264,66 @@ export const mainNavigation: SiteNavGroup[] = [
             },
         ],
     },
-    { title: 'Contact Us', href: contact.url() },
+    { key: 'contact-us', title: 'Contact Us', href: contact.url() },
 ];
+
+/**
+ * Built-in links with an administrator's changes: their names, order, hidden
+ * links and added ones. A built-in link the saved menu does not know yet,
+ * because it was added to the code later, comes last.
+ */
+export function applyMenuChanges(
+    links: SiteNavGroup[],
+    saved: SavedMenuLink[] | null | undefined,
+): SiteNavGroup[] {
+    if (!saved) {
+        return links;
+    }
+
+    const savedKeys = new Set(saved.map((link) => link.key));
+
+    return [
+        ...saved.flatMap((link): SiteNavGroup[] => {
+            if (link.hidden) {
+                return [];
+            }
+
+            const description = link.description ?? undefined;
+
+            if (!link.key) {
+                return link.href
+                    ? [
+                          {
+                              title: link.title,
+                              description,
+                              href: link.href,
+                              image: siteImages.community,
+                              isAdded: true,
+                          },
+                      ]
+                    : [];
+            }
+
+            const builtIn = links.find(({ key }) => key === link.key);
+
+            if (!builtIn) {
+                return [];
+            }
+
+            return [
+                {
+                    ...builtIn,
+                    title: link.title,
+                    description,
+                    children:
+                        builtIn.children &&
+                        applyMenuChanges(builtIn.children, link.children),
+                },
+            ];
+        }),
+        ...links.filter(({ key }) => !savedKeys.has(key)),
+    ];
+}
 
 /**
  * The main navigation with the programmes added by admins listed under Our
@@ -251,8 +332,9 @@ export const mainNavigation: SiteNavGroup[] = [
 export function mainNavigationWithProgrammes(
     addedProgrammes: ProgrammeNavLink[],
     showTeamPage: boolean,
+    saved?: SavedMenuLink[] | null,
 ): SiteNavGroup[] {
-    return mainNavigation.map((group) => {
+    const groups = applyMenuChanges(mainNavigation, saved).map((group) => {
         if (group.href === work.index.url()) {
             return {
                 ...group,
@@ -277,28 +359,61 @@ export function mainNavigationWithProgrammes(
 
         return group;
     });
+
+    // A group with every page under it hidden becomes a plain link.
+    return groups.map((group) =>
+        group.children?.length ? group : { ...group, children: undefined },
+    );
 }
 
 export const donateLink: SiteNavLink = { title: 'Donate', href: donate.url() };
 
 export const footerQuickLinks: SiteNavLink[] = [
-    { title: 'Home', href: home.url() },
-    { title: 'About Us', href: about.index.url() },
-    { title: 'Our Work', href: work.index.url() },
-    { title: 'Programmes', href: `${work.index.url()}#programmes` },
-    { title: 'Research & Insights', href: resources.research.url() },
-    { title: 'Get Involved', href: getInvolved.index.url() },
-    { title: 'Donate', href: donate.url() },
-    { title: 'Contact', href: contact.url() },
+    { key: 'home', title: 'Home', href: home.url() },
+    { key: 'about-us', title: 'About Us', href: about.index.url() },
+    { key: 'our-work', title: 'Our Work', href: work.index.url() },
+    {
+        key: 'programmes',
+        title: 'Programmes',
+        href: `${work.index.url()}#programmes`,
+    },
+    {
+        key: 'research-insights',
+        title: 'Research & Insights',
+        href: resources.research.url(),
+    },
+    {
+        key: 'get-involved',
+        title: 'Get Involved',
+        href: getInvolved.index.url(),
+    },
+    { key: 'donate', title: 'Donate', href: donate.url() },
+    { key: 'contact', title: 'Contact', href: contact.url() },
 ];
 
 export const footerPolicyLinks: SiteNavLink[] = [
-    { title: 'Policies & Accountability', href: policies.index.url() },
-    { title: 'Privacy Policy', href: policies.privacy.url() },
-    { title: 'Safeguarding Policy', href: policies.safeguarding.url() },
-    { title: 'Complaints & Feedback', href: policies.feedback.url() },
-    { title: 'Terms of Use', href: policies.terms.url() },
-    { title: 'Reports', href: resources.publications.url() },
+    {
+        key: 'policies-accountability',
+        title: 'Policies & Accountability',
+        href: policies.index.url(),
+    },
+    {
+        key: 'privacy-policy',
+        title: 'Privacy Policy',
+        href: policies.privacy.url(),
+    },
+    {
+        key: 'safeguarding-policy',
+        title: 'Safeguarding Policy',
+        href: policies.safeguarding.url(),
+    },
+    {
+        key: 'complaints-feedback',
+        title: 'Complaints & Feedback',
+        href: policies.feedback.url(),
+    },
+    { key: 'terms-of-use', title: 'Terms of Use', href: policies.terms.url() },
+    { key: 'reports', title: 'Reports', href: resources.publications.url() },
 ];
 
 export type ThematicArea = {
@@ -435,11 +550,9 @@ export const thematicAreas: ThematicArea[] = [
     },
 ];
 
+/** A flagship programme. Its wording comes from useFlagshipProgrammes(). */
 export type Programme = {
     slug: 'surl' | 'safe-housing';
-    name: string;
-    tagline: string;
-    summary: string[];
     href: string;
     cta: string;
     icon: LucideIcon;
@@ -449,12 +562,6 @@ export type Programme = {
 export const programmes: Programme[] = [
     {
         slug: 'surl',
-        name: 'Show Up Ready to Learn (SURL)',
-        tagline: 'Supporting Educational Participation and Dignity',
-        summary: [
-            "Show Up Ready to Learn (SURL) is CHICD's education initiative focused on addressing practical barriers that affect children's participation in school, particularly in underserved communities.",
-            'Through interventions such as the Rural School Uniform Project, SURL seeks to help children access basic school necessities and participate in education with greater dignity and confidence.',
-        ],
         href: work.surl.url(),
         cta: 'Explore SURL',
         icon: School,
@@ -462,13 +569,6 @@ export const programmes: Programme[] = [
     },
     {
         slug: 'safe-housing',
-        name: 'Safe Housing Programme for Vulnerable Adults',
-        tagline: 'Providing Safety, Shelter and Dignity',
-        summary: [
-            "CHICD's Safe Housing Programme provides temporary accommodation for vulnerable adults who need a safe and supportive place to stay.",
-            'The programme offers a structured residential environment that prioritises safety, privacy, independence and personal dignity. It provides accommodation and basic housing support for eligible adults while respecting their autonomy and individual circumstances.',
-            'Admission is restricted to adults aged 18 years and above and is subject to eligibility and safety assessments. The facility does not operate as a medical or residential treatment centre.',
-        ],
         href: work.safeHousing.url(),
         cta: 'Learn About Safe Housing',
         icon: House,
@@ -476,49 +576,14 @@ export const programmes: Programme[] = [
     },
 ];
 
-export type SurlProject = {
-    title: string;
-    description: string;
-    icon: LucideIcon;
-};
-
-export const surlProjects: SurlProject[] = [
-    {
-        title: 'Rural School Uniform Project',
-        description:
-            'Providing appropriate school uniforms for children in underserved rural communities, helping to address a basic need that can affect their school experience.',
-        icon: Shirt,
-    },
-    {
-        title: 'School Essentials Project',
-        description:
-            'Supporting children with school bags, exercise books, writing materials and other basic learning necessities.',
-        icon: Backpack,
-    },
-    {
-        title: 'Ready to Read',
-        description:
-            'Promoting reading through age-appropriate books, reading activities and access to learning resources.',
-        icon: BookOpen,
-    },
-    {
-        title: 'Digital Learning Access',
-        description:
-            'Helping underserved schools and learners access basic digital learning opportunities and relevant technology.',
-        icon: Laptop,
-    },
-    {
-        title: "Girls' Education and Dignity",
-        description:
-            "Addressing practical barriers affecting girls' educational participation through essential support, health education and community engagement.",
-        icon: Venus,
-    },
-    {
-        title: 'Back to School Support',
-        description:
-            'Supporting efforts to help children who have experienced interruptions in schooling reconnect with educational opportunities.',
-        icon: GraduationCap,
-    },
+/** Icons for the SURL projects, in order. Their wording is in config/site_pages.php. */
+export const surlProjectIcons: LucideIcon[] = [
+    Shirt,
+    Backpack,
+    BookOpen,
+    Laptop,
+    Venus,
+    GraduationCap,
 ];
 
 /** Link to the newsletter sign-up section. */

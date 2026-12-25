@@ -9,11 +9,9 @@ import PostCard from '@/components/site/PostCard.vue';
 import ProgrammeFeature from '@/components/site/ProgrammeFeature.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
+import { useFlagshipProgrammes } from '@/composables/useFlagshipProgrammes';
 import { useThematicAreas } from '@/composables/useThematicAreas';
-import {
-    programmes as flagshipProgrammes,
-    siteImages,
-} from '@/lib/siteContent';
+import { siteImages } from '@/lib/siteContent';
 import getInvolved from '@/routes/get-involved';
 import resources from '@/routes/resources';
 import work from '@/routes/work';
@@ -31,7 +29,7 @@ const props = defineProps<{
 const thematicAreas = useThematicAreas();
 
 /** The flagship programmes, with any main photograph chosen in the gallery. */
-const [surl, safeHousing] = flagshipProgrammes.map((programme) => ({
+const [surl, safeHousing] = useFlagshipProgrammes().value.map((programme) => ({
     ...programme,
     image:
         props.flagshipCovers[programme.slug as keyof FlagshipCovers] ??

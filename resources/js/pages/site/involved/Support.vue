@@ -1,19 +1,27 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import CallToAction from '@/components/site/CallToAction.vue';
 import PageHeader from '@/components/site/PageHeader.vue';
 import SectionIntro from '@/components/site/SectionIntro.vue';
 import SiteButton from '@/components/site/SiteButton.vue';
-import { programmes, siteImages } from '@/lib/siteContent';
+import { useFlagshipProgrammes } from '@/composables/useFlagshipProgrammes';
+import { siteImages } from '@/lib/siteContent';
 import { donate } from '@/routes';
 import getInvolved from '@/routes/get-involved';
+import { usePageText } from '@/composables/usePageText';
 
-const supportOptions = programmes.map((programme, index) => ({
-    ...programme,
-    shortName: index === 0 ? 'SURL' : 'Safe Housing',
-    accent: index === 0 ? 'border-sun-400' : 'border-brand-600',
-    donateHref: donate.url({ query: { fund: programme.slug } }),
-}));
+const copy = usePageText('support');
+
+const flagshipProgrammes = useFlagshipProgrammes();
+const supportOptions = computed(() =>
+    flagshipProgrammes.value.map((programme, index) => ({
+        ...programme,
+        shortName: index === 0 ? 'SURL' : 'Safe Housing',
+        accent: index === 0 ? 'border-sun-400' : 'border-brand-600',
+        donateHref: donate.url({ query: { fund: programme.slug } }),
+    })),
+);
 </script>
 
 <template>
@@ -23,7 +31,7 @@ const supportOptions = programmes.map((programme, index) => ({
         <PageHeader
             :image="siteImages.surlReading"
             eyebrow="Support Our Programmes"
-            title="Support a Programme"
+            :title="copy.text('title')"
             :breadcrumbs="[
                 { title: 'Get Involved', href: getInvolved.index.url() },
                 {
@@ -32,11 +40,8 @@ const supportOptions = programmes.map((programme, index) => ({
                 },
             ]"
         >
-            <p>
-                Contribute to initiatives such as Show Up Ready to Learn (SURL)
-                and the Safe Housing Programme. You can also make a difference
-                by volunteering, contributing professional expertise or
-                partnering with us.
+            <p v-for="paragraph in copy.paragraphs('intro')" :key="paragraph">
+                {{ paragraph }}
             </p>
         </PageHeader>
 
@@ -44,7 +49,7 @@ const supportOptions = programmes.map((programme, index) => ({
             <div class="site-container">
                 <SectionIntro
                     eyebrow="Choose a programme"
-                    title="Where your support goes"
+                    :title="copy.text('programmes_title')"
                 />
                 <div class="mt-12 grid gap-6 lg:grid-cols-2">
                     <article
@@ -95,17 +100,21 @@ const supportOptions = programmes.map((programme, index) => ({
             </div>
         </section>
 
-        <CallToAction title="Not sure where to give?">
-            <p>
-                A general donation lets CHICD direct your support to where it is
-                needed most across our programmes and community development
-                initiatives.
+        <CallToAction :title="copy.text('cta_title')">
+            <p
+                v-for="paragraph in copy.paragraphs('cta_text')"
+                :key="paragraph"
+            >
+                {{ paragraph }}
             </p>
             <template #actions>
                 <SiteButton :href="donate.url()" variant="donate">
                     Donate to CHICD
                 </SiteButton>
-                <SiteButton :href="getInvolved.volunteer.url()" variant="primary">
+                <SiteButton
+                    :href="getInvolved.volunteer.url()"
+                    variant="primary"
+                >
                     Volunteer instead
                 </SiteButton>
             </template>

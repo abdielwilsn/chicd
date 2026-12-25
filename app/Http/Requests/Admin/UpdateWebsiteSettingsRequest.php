@@ -10,6 +10,11 @@ use Illuminate\Validation\Validator;
 class UpdateWebsiteSettingsRequest extends FormRequest
 {
     /**
+     * The social networks the website has an icon for.
+     */
+    private const array Networks = ['facebook', 'instagram', 'tiktok', 'linkedin'];
+
+    /**
      * Get the validation rules that apply to the request. An empty detail is
      * hidden on the website.
      *
@@ -22,7 +27,19 @@ class UpdateWebsiteSettingsRequest extends FormRequest
             'email' => ['nullable', 'email', 'max:150'],
             'phone' => ['nullable', 'string', 'max:40'],
             'map_pin' => ['nullable', 'string', 'max:60'],
+            'social' => ['sometimes', 'array:'.implode(',', self::Networks)],
+            'social.*' => ['nullable', 'url:http,https', 'max:300'],
         ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['social.*.url' => 'Paste the full address, starting with https://.'];
     }
 
     /**
@@ -80,6 +97,7 @@ class UpdateWebsiteSettingsRequest extends FormRequest
             'contact_email' => $this->string('email')->trim()->toString(),
             'contact_phone' => $this->string('phone')->squish()->toString(),
             SiteSetting::MapPin => $this->mapPin(),
+            ...($this->has('social') ? [SiteSetting::SocialLinks => $this->validated('social')] : []),
         ];
     }
 }

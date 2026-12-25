@@ -60,6 +60,31 @@ class SiteSetting extends Model
      */
     public const string TimesheetReminderDays = 'timesheet_reminder_days';
 
+    /**
+     * How administrators changed the main menu and footer links.
+     */
+    public const string Menus = 'menus';
+
+    /**
+     * CHICD's social media pages, keyed by network.
+     */
+    public const string SocialLinks = 'social_links';
+
+    /**
+     * The amounts the Donate page suggests, in whole naira.
+     */
+    public const string SuggestedDonations = 'suggested_donations';
+
+    /**
+     * The programmes staff record field activities against.
+     */
+    public const string FieldProgrammes = 'field_programmes';
+
+    /**
+     * Changes to the standard working hours, each from a day onwards.
+     */
+    public const string WorkingHours = 'working_hours';
+
     private const string CacheKey = 'site-settings';
 
     /**
@@ -79,7 +104,7 @@ class SiteSetting extends Model
      */
     public static function valueOf(string $key, mixed $default = null): mixed
     {
-        $saved = Cache::rememberForever(self::CacheKey, fn (): array => self::query()->pluck('value', 'key')->all());
+        $saved = Cache::memo()->rememberForever(self::CacheKey, fn (): array => self::query()->pluck('value', 'key')->all());
 
         return array_key_exists($key, $saved) ? $saved[$key] : $default;
     }
@@ -95,7 +120,7 @@ class SiteSetting extends Model
             self::query()->updateOrCreate(['key' => $key], ['value' => $value]);
         }
 
-        Cache::forget(self::CacheKey);
+        Cache::memo()->forget(self::CacheKey);
     }
 
     /**
@@ -168,6 +193,91 @@ class SiteSetting extends Model
     public static function showsTeamPage(): bool
     {
         return (bool) self::valueOf(self::ShowTeamPage, false);
+    }
+
+    /**
+     * Links to CHICD's social media pages, leaving out networks without one.
+     *
+     * @return array<string, string>
+     */
+    public static function socialLinks(): array
+    {
+        return array_filter(self::valueOf(self::SocialLinks, config('chicd.social')));
+    }
+
+    /**
+     * The amounts the Donate page suggests and accepts, in whole naira.
+     *
+     * @return array{suggested: list<int>, minimum: int, maximum: int}
+     */
+    public static function donationAmounts(): array
+    {
+        return [
+            'suggested' => self::valueOf(self::SuggestedDonations, config('chicd.donation_amounts.suggested')),
+            'minimum' => config('chicd.donation_amounts.minimum'),
+            'maximum' => config('chicd.donation_amounts.maximum'),
+        ];
+    }
+
+    /**
+     * The programmes staff record field activities against.
+     *
+     * @return list<string>
+     */
+    public static function fieldProgrammes(): array
+    {
+        return self::valueOf(self::FieldProgrammes, config('chicd.field_programmes'));
+    }
+
+    /**
+     * The changes made to the standard working hours, oldest first.
+     *
+     * @return list<array{from: string, days: list<int>, start: string, end: string, grace_minutes: int}>
+     */
+    public static function savedWorkingHours(): array
+    {
+        return self::valueOf(self::WorkingHours, []);
+    }
+
+    /**
+     * @param  array<array{from: string, days: list<int>, start: string, end: string, grace_minutes: int}>  $changes
+     */
+    public static function storeWorkingHours(array $changes): void
+    {
+        self::store([self::WorkingHours => collect($changes)->sortBy('from')->values()->all()]);
+    }
+
+    /**
+     * The standard working days and hours on a date (Y-m-d): the latest
+     * change from that day or before, or else the original hours.
+     *
+     * @return array{days: list<int>, start: string, end: string, grace_minutes: int}
+     */
+    public static function workingHoursOn(string $date): array
+    {
+        $hours = config('chicd.working_hours');
+
+        foreach (self::savedWorkingHours() as $change) {
+            if ($change['from'] <= $date) {
+                $hours = $change;
+            }
+        }
+
+        return [
+            'days' => $hours['days'],
+            'start' => $hours['start'],
+            'end' => $hours['end'] ?? '17:00',
+            'grace_minutes' => (int) $hours['grace_minutes'],
+        ];
+    }
+
+    /**
+     * The first day a change to the standard hours may start or be removed
+     * from: the start of this month. Completed months are left as they were.
+     */
+    public static function earliestHoursChange(): string
+    {
+        return now(config('chicd.timezone'))->startOfMonth()->toDateString();
     }
 
     /**

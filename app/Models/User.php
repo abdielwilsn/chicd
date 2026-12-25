@@ -226,15 +226,15 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * The organisation's weekly hours, keyed by ISO day number (1 = Monday),
-     * with null for a day that is not worked.
+     * The organisation's weekly hours on a date (today unless given), keyed by
+     * ISO day number (1 = Monday), with null for a day that is not worked.
      *
      * @return array<int, array{start: string, end: string}|null>
      */
-    public static function organisationSchedule(): array
+    public static function organisationSchedule(?string $date = null): array
     {
-        $days = config('chicd.working_hours.days');
-        $hours = ['start' => config('chicd.working_hours.start'), 'end' => config('chicd.working_hours.end')];
+        ['days' => $days, 'start' => $start, 'end' => $end] = SiteSetting::workingHoursOn($date ?? now(config('chicd.timezone'))->toDateString());
+        $hours = ['start' => $start, 'end' => $end];
 
         $schedule = [];
         foreach (range(1, 7) as $day) {
@@ -247,14 +247,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /**
      * The staff member's weekly hours, keyed by ISO day number (1 = Monday),
      * with null for a day they do not work: their own hours, or else the
-     * organisation's.
+     * organisation's on a date (today unless given).
      *
      * @return array<int, array{start: string, end: string}|null>
      */
-    public function weeklySchedule(): array
+    public function weeklySchedule(?string $date = null): array
     {
         if ($this->work_schedule === null) {
-            return self::organisationSchedule();
+            return self::organisationSchedule($date);
         }
 
         $schedule = [];
