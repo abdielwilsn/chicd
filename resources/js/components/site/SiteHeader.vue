@@ -16,7 +16,7 @@ import {
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import type { SiteNavGroup } from '@/lib/siteContent';
 import { donateLink, mainNavigationWithProgrammes } from '@/lib/siteContent';
-import { home, login } from '@/routes';
+import { home } from '@/routes';
 
 const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
 
@@ -390,11 +390,6 @@ onBeforeUnmount(() => {
                                 Donate to CHICD
                             </SiteButton>
                             <LanguagePicker class="mt-6" />
-                            <Link
-                                :href="login()"
-                                class="mt-6 block text-sm text-stone-500 hover:text-brand-700"
-                                >Staff portal</Link
-                            >
                         </nav>
                     </SheetContent>
                 </Sheet>

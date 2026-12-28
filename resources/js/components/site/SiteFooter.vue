@@ -12,7 +12,6 @@ import {
     footerPolicyLinks,
     footerQuickLinks,
 } from '@/lib/siteContent';
-import { login } from '@/routes';
 import policies from '@/routes/policies';
 
 const page = usePage();
@@ -143,9 +142,6 @@ const year = new Date().getFullYear();
                     &copy; {{ year }} Centre for Health Innovation and Community
                     Development. All Rights Reserved.
                 </p>
-                <Link :href="login()" class="hover:text-brand-700"
-                    >Staff portal</Link
-                >
             </div>
         </div>
     </footer>
