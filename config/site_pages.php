@@ -1028,7 +1028,8 @@ return [
                 'partners_title' => [
                     'label' => 'Heading above the logos',
                     'type' => 'text',
-                    
+                    'default' => '  ',
+
                 ],
             ],
             'Types of partnership' => [
